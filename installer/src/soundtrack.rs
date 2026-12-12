@@ -2105,14 +2105,18 @@ mod tests {
 
     #[test]
     fn scans_real_user_flac_album_if_present() {
-        let album = Path::new("/home/afton/Music/rufin/Toby Fox/UNDERTALE Soundtrack");
+        let Some(album_var) = std::env::var_os("UNDERTALE_OST_DIR") else {
+            return;
+        };
+        let album = Path::new(&album_var);
         if !album.is_dir() {
             return;
         }
-        let bonus = Path::new("/home/afton/Music/rufin/Toby Fox/UNDERTALE Soundtrack Bonus");
+        let bonus_var = std::env::var_os("UNDERTALE_OST_BONUS_DIR");
+        let bonus = bonus_var.as_deref().map(Path::new);
         let plan = inspect_soundtrack_dir(album).unwrap();
         assert!(plan.missing_ost_tracks.is_empty());
-        if bonus.is_dir() {
+        if bonus.is_some_and(|b| b.is_dir()) {
             assert_eq!(plan.audio_files_scanned, 109);
             assert_eq!(plan.matched_game_tracks, OST_RECIPES.len() + 3);
             assert!(plan.has_mewmew);
@@ -2153,8 +2157,14 @@ mod tests {
 
     #[test]
     fn converts_splices_and_restores_in_isolated_temp_dir() {
-        let album = Path::new("/home/afton/Music/rufin/Toby Fox/UNDERTALE Soundtrack");
-        let vanilla_dir = Path::new("/var/home/afton/.local/share/Steam/steamapps/common/Undertale");
+        let (Some(album_var), Some(steam_var)) = (
+            std::env::var_os("UNDERTALE_OST_DIR"),
+            std::env::var_os("UNDERTALE_STEAM_DIR"),
+        ) else {
+            return;
+        };
+        let album = Path::new(&album_var);
+        let vanilla_dir = Path::new(&steam_var);
         if !album.is_dir() || !vanilla_dir.is_dir() || find_ffmpeg().is_err() {
             return;
         }

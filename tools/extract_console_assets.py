@@ -7,6 +7,7 @@ all extracted outputs into gitignored ``build/console_assets/``.
 
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
@@ -16,17 +17,33 @@ import zlib
 from PIL import Image
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-STEAM_UNDERTALE_DIR = Path("/var/home/afton/.local/share/Steam/steamapps/common/Undertale")
+REF_ROOT = Path(os.environ.get("UNDERTALE_REF_DIR", str(REPO_ROOT.parent)))
+STEAM_UNDERTALE_DIR = Path(
+    os.environ.get(
+        "UNDERTALE_STEAM_DIR",
+        str(Path.home() / ".local" / "share" / "Steam" / "steamapps" / "common" / "Undertale"),
+    )
+)
 VANILLA_SHA256 = "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
 
-XBOX_PORT_DIR = Path("/home/afton/.dev/undertale/example mods/UT XBOX PC PORT")
+XBOX_PORT_DIR = Path(
+    os.environ.get("XBOX_PORT_DIR", str(REF_ROOT / "example mods" / "UT XBOX PC PORT"))
+)
 XBOX_XDELTA = XBOX_PORT_DIR / "ut_xbox_fix_pcport.xdelta"
 XBOX_MUSIC_OGG = XBOX_PORT_DIR / "mus_dogshrine_xbox.ogg"
 
-SWITCH_ROMFS_DIR = Path("/home/afton/.dev/undertale/example mods/Undertale -NSP-/romfs")
-LOCAL_BONUS_DIRS = (
-    Path("/home/afton/Music/rufin/Toby Fox/UNDERTALE Soundtrack Bonus"),
-    Path("/home/afton/Music/rufin/Toby Fox/UNDERTALE Soundtrack"),
+SWITCH_ROMFS_DIR = Path(
+    os.environ.get("SWITCH_ROMFS_DIR", str(REF_ROOT / "example mods" / "Undertale -NSP-" / "romfs"))
+)
+LOCAL_BONUS_DIRS = tuple(
+    p
+    for p in (
+        Path(os.environ.get("UNDERTALE_OST_BONUS_DIR", "")),
+        Path(os.environ.get("UNDERTALE_OST_DIR", "")),
+        Path.home() / "Music" / "rufin" / "Toby Fox" / "UNDERTALE Soundtrack Bonus",
+        Path.home() / "Music" / "rufin" / "Toby Fox" / "UNDERTALE Soundtrack",
+    )
+    if str(p) not in ("", ".")
 )
 
 OUT_DIR = REPO_ROOT / "build" / "console_assets"

@@ -2181,7 +2181,10 @@ mod tests {
 
     #[test]
     fn parses_real_ptbr_localization_if_present() {
-        let ptbr = Path::new("/home/afton/.dev/undertale/ut-ptbr/data.win");
+        let Some(ptbr_var) = std::env::var_os("UNDERTALE_PTBR_DATA_WIN") else {
+            return;
+        };
+        let ptbr = Path::new(&ptbr_var);
         if ptbr.is_file() {
             validate_localization_file(ptbr).unwrap();
             let bytes = std::fs::read(ptbr).unwrap();
@@ -2223,9 +2226,14 @@ mod tests {
     #[test]
     fn merges_ptbr_with_valid_gms14_structure() {
         let qol_path = Path::new("../build/verify_env/data.win");
-        let van_path =
-            Path::new("/var/home/afton/.local/share/Steam/steamapps/common/Undertale/data.win.vanilla.bak");
-        let ptbr_path = Path::new("/home/afton/.dev/undertale/ut-ptbr/data.win");
+        let (Some(van_var), Some(ptbr_var)) = (
+            std::env::var_os("UNDERTALE_VANILLA_BAK"),
+            std::env::var_os("UNDERTALE_PTBR_DATA_WIN"),
+        ) else {
+            return;
+        };
+        let van_path = Path::new(&van_var);
+        let ptbr_path = Path::new(&ptbr_var);
         if !qol_path.is_file() || !van_path.is_file() || !ptbr_path.is_file() {
             return;
         }
@@ -2457,8 +2465,10 @@ mod tests {
     #[test]
     fn merges_winpack_mutated_localization_into_standard_iff() {
         let qol_path = Path::new("../build/verify_env/data.win");
-        let van_path =
-            Path::new("/var/home/afton/.local/share/Steam/steamapps/common/Undertale/data.win.vanilla.bak");
+        let Some(van_var) = std::env::var_os("UNDERTALE_VANILLA_BAK") else {
+            return;
+        };
+        let van_path = Path::new(&van_var);
         if !qol_path.is_file() || !van_path.is_file() {
             return;
         }

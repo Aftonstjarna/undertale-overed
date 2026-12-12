@@ -15,10 +15,37 @@ import time
 import zipfile
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-GMLOADER_ZIP = Path("/home/afton/.dev/undertale/example mods/GMLoader-11-1-0-8-1747684356.zip")
-STEAM_UNDERTALE_DIR = Path("/var/home/afton/.local/share/Steam/steamapps/common/Undertale")
+REF_ROOT = Path(os.environ.get("UNDERTALE_REF_DIR", str(REPO_ROOT.parent)))
+GMLOADER_ZIP = Path(
+    os.environ.get(
+        "GMLOADER_ZIP",
+        str(REF_ROOT / "example mods" / "GMLoader-11-1-0-8-1747684356.zip"),
+    )
+)
+STEAM_UNDERTALE_DIR = Path(
+    os.environ.get(
+        "UNDERTALE_STEAM_DIR",
+        str(Path.home() / ".local" / "share" / "Steam" / "steamapps" / "common" / "Undertale"),
+    )
+)
 VANILLA_SHA256 = "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
-WINE64_BIN = Path("/var/home/afton/.local/share/Steam/steamapps/common/Proton 10.0/files/bin/wine64")
+WINE64_BIN = Path(
+    os.environ.get(
+        "WINE64_BIN",
+        str(
+            Path.home()
+            / ".local"
+            / "share"
+            / "Steam"
+            / "steamapps"
+            / "common"
+            / "Proton 10.0"
+            / "files"
+            / "bin"
+            / "wine64"
+        ),
+    )
+)
 
 BUILD_DIR = REPO_ROOT / "build"
 VERIFY_ENV = BUILD_DIR / "verify_env"
@@ -467,9 +494,11 @@ def verify_patched_data() -> None:
 
 
 DEFAULT_BUTTERSCOTCH_SRC = Path(
-    os.environ.get("BUTTERSCOTCH_SRC", "/home/afton/.dev/undertale/Butterscotch")
+    os.environ.get("BUTTERSCOTCH_SRC", str(REF_ROOT / "Butterscotch"))
 )
-DEFAULT_PTBR_DATA_WIN = Path("/home/afton/.dev/undertale/ut-ptbr/data.win")
+DEFAULT_PTBR_DATA_WIN = Path(
+    os.environ.get("UNDERTALE_PTBR_DATA_WIN", str(REF_ROOT / "ut-ptbr" / "data.win"))
+)
 
 
 def verify_headless_runtime(

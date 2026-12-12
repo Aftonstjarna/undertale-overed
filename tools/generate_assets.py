@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Generate pixel-art controller prompts, PlayStation trophy icons, and Frisk run sprites."""
 
+import os
 from pathlib import Path
 import subprocess
 import zipfile
 from PIL import Image, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-UNDERTALE_REF_DIR = Path("/home/afton/.dev/undertale")
+UNDERTALE_REF_DIR = Path(os.environ.get("UNDERTALE_REF_DIR", str(REPO_ROOT.parent)))
 RUN_MOD_ZIP = UNDERTALE_REF_DIR / "example mods" / "run_mod_d3ec5.zip"
 
 TEXTURES_DIR = REPO_ROOT / "mod" / "mods" / "textures"

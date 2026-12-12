@@ -15,7 +15,13 @@ A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** t
 11. **Optional Vanilla Bug Fixes**
 12. **Console-Exclusive Content (PS4, Switch, Xbox)**
 
-> **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, generated sprites/scripts/patched bytecode passed automated decompilation checks, headless Butterscotch tests passed standalone and localized QoL flows including console rooms, and the Rust installer CLI passed isolated end-to-end patch, restore, and GMLoader overlay verification). Console features (including the Mad Mew Mew boss battle, Dog Casino slots, and 1080p console borders) are implemented and pending human gameplay testing.
+> **Status:** Pre-release `v0.1.0-pre.1` verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors, headless Butterscotch tests passed standalone and localized QoL flows including console rooms, and the Rust installer CLI passed isolated patch, restore, and GMLoader overlay verification). Controller proxy changes on Linux/Proton, Steam screenshot capture, soundtrack replacement, and full console shrines (Mad Mew Mew / Dog Casino) are implemented and pending further human gameplay testing.
+
+---
+
+## Download (Pre-Release)
+
+Prebuilt standalone installers (`undertale-overed-installer` for Linux, Windows `.exe`, and macOS) plus the standalone `bsdiff` patch and GMLoader zip are published on the [GitHub Releases](https://github.com/Aftonstjarna/undertale-overed/releases) page.
 
 ---
 
@@ -192,7 +198,7 @@ Launch `undertale-overed-installer` (double-click on desktop or run it from a te
 
 ## Building & Verifying from Source
 
-Requires Python 3 (with Pillow), ImageMagick (`magick`), Proton Wine (tested with Proton 10.0), and Rust/Cargo (`rustc` + `cargo`) along with the reference archives in `/home/afton/.dev/undertale/`.
+Requires Python 3 (with Pillow), ImageMagick (`magick`), Proton Wine (tested with Proton 10.0), and Rust/Cargo (`rustc` + `cargo`) along with local Undertale v1.08 and console reference files (override paths via environment variables such as `UNDERTALE_STEAM_DIR`, `GMLOADER_ZIP`, `BUTTERSCOTCH_SRC`, and `UNDERTALE_REF_DIR` if stored outside the default parent directory).
 
 ```bash
 # Regenerate pixel-art prompt sprites, trophy icons, and Frisk running strips

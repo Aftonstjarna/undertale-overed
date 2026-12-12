@@ -20,9 +20,14 @@ DEFAULT_DATA_WIN = REPO_ROOT / "build" / "verify_env" / "data.win"
 DEFAULT_BUILD_DIR = REPO_ROOT / "build" / "butterscotch-noop"
 DEFAULT_INSTALLER_BIN = REPO_ROOT / "dist" / "undertale-overed-installer"
 DEFAULT_BUTTERSCOTCH_SRC = Path(
-    os.environ.get("BUTTERSCOTCH_SRC", "/home/afton/.dev/undertale/Butterscotch")
+    os.environ.get("BUTTERSCOTCH_SRC", str(REPO_ROOT.parent / "Butterscotch"))
 )
-STEAM_UNDERTALE_DIR = Path("/var/home/afton/.local/share/Steam/steamapps/common/Undertale")
+STEAM_UNDERTALE_DIR = Path(
+    os.environ.get(
+        "UNDERTALE_STEAM_DIR",
+        str(Path.home() / ".local" / "share" / "Steam" / "steamapps" / "common" / "Undertale"),
+    )
+)
 VANILLA_SHA256 = "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
 
 MOD_SCRIPT_TAG_RE = re.compile(
