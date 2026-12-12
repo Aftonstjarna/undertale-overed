@@ -11,4 +11,5 @@ ini_write_real("Mod", "gp_b2", global.mod_gp_b2);
 ini_write_real("Mod", "gp_sprint", global.mod_gp_sprint);
 ini_write_real("Mod", "gp_quicksave", global.mod_gp_quicksave);
 ini_write_real("Mod", "sprint_enabled", global.mod_sprint_enabled);
+ini_write_real("Mod", "fullscreen", global.mod_fullscreen);
 ossafe_ini_close();

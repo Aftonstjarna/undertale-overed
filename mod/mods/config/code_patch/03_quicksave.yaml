@@ -74,12 +74,12 @@ gml_Object_obj_overworldcontroller_Draw_0:
       ossafe_fill_rectangle(19 + xx, 77 + yy, 83 + xx, 144 + yy);
     code: |-
       if (global.menuno == 10)
-          ossafe_fill_rectangle(94 + xx, 16 + yy, 304 + xx, 184 + yy);
+          ossafe_fill_rectangle(94 + xx, 16 + yy, 304 + xx, 194 + yy);
       draw_set_color(c_black);
       ossafe_fill_rectangle(19 + xx, 19 + moveyy, 83 + xx, 67 + moveyy);
       ossafe_fill_rectangle(19 + xx, 77 + yy, 83 + xx, 85 + (opt_count * 15) + yy);
       if (global.menuno == 10)
-          ossafe_fill_rectangle(97 + xx, 19 + yy, 301 + xx, 181 + yy);
+          ossafe_fill_rectangle(97 + xx, 19 + yy, 301 + xx, 191 + yy);
   - type: findreplacetrim
     find: |-
       if (global.item[0] == 0)
@@ -144,10 +144,20 @@ gml_Object_obj_overworldcontroller_Draw_0:
           draw_text(112 + xx, 24 + yy, "CONFIG");
 
           if (global.mod_cfg_cursor == 0) draw_set_color(c_yellow); else draw_set_color(c_white);
-          draw_text(124 + xx, 46 + yy, "PROMPTS");
-          draw_text(196 + xx, 46 + yy, "< " + mod_prompts_style_name(global.mod_prompt_override) + " >");
+          draw_text(124 + xx, 44 + yy, "PROMPTS");
+          draw_text(196 + xx, 44 + yy, "< " + mod_prompts_style_name(global.mod_prompt_override) + " >");
           draw_set_color(c_ltgray);
-          scr_drawtext_icons(124 + xx, 64 + yy, "\*Z  \*X  \*C");
+          scr_drawtext_icons(124 + xx, 61 + yy, "\*Z  \*X  \*C");
+
+          if (global.mod_cfg_cursor == 1) draw_set_color(c_yellow); else draw_set_color(c_white);
+          draw_text(124 + xx, 83 + yy, "SPRINT");
+          if (global.mod_sprint_enabled) draw_text(218 + xx, 83 + yy, "< ON >");
+          else draw_text(218 + xx, 83 + yy, "< OFF >");
+
+          if (global.mod_cfg_cursor == 2) draw_set_color(c_yellow); else draw_set_color(c_white);
+          draw_text(124 + xx, 103 + yy, "FULLSCREEN");
+          if (global.mod_fullscreen) draw_text(218 + xx, 103 + yy, "< ON >");
+          else draw_text(218 + xx, 103 + yy, "< OFF >");
 
           var unl_cnt = 0;
           if (variable_global_exists("ach_count"))
@@ -158,37 +168,33 @@ gml_Object_obj_overworldcontroller_Draw_0:
                       unl_cnt += 1;
               }
           }
-          if (global.mod_cfg_cursor == 1) draw_set_color(c_yellow); else draw_set_color(c_white);
-          draw_text(124 + xx, 88 + yy, "TROPHIES");
-          draw_text(216 + xx, 88 + yy, string(unl_cnt) + " / 30");
-
-          if (global.mod_cfg_cursor == 2) draw_set_color(c_yellow); else draw_set_color(c_white);
-          draw_text(124 + xx, 110 + yy, "SPRINT");
-          if (global.mod_sprint_enabled) draw_text(216 + xx, 110 + yy, "< ON >");
-          else draw_text(216 + xx, 110 + yy, "< OFF >");
-
           if (global.mod_cfg_cursor == 3) draw_set_color(c_yellow); else draw_set_color(c_white);
-          draw_text(124 + xx, 132 + yy, "CONTROLS");
-          draw_text(216 + xx, 132 + yy, "REMAP");
+          draw_text(124 + xx, 123 + yy, "TROPHIES");
+          draw_text(218 + xx, 123 + yy, string(unl_cnt) + " / 30");
+
+          if (global.mod_cfg_cursor == 4) draw_set_color(c_yellow); else draw_set_color(c_white);
+          draw_text(124 + xx, 143 + yy, "CONTROLS");
+          draw_text(218 + xx, 143 + yy, "REMAP");
 
           draw_set_color(c_ltgray);
-          scr_drawtext_icons(124 + xx, 156 + yy, "\*X Back");
+          scr_drawtext_icons(124 + xx, 167 + yy, "\*X Back");
           draw_set_color(c_white);
 
-          var cy_off = 46;
-          if (global.mod_cfg_cursor == 1) cy_off = 88;
-          if (global.mod_cfg_cursor == 2) cy_off = 110;
-          if (global.mod_cfg_cursor == 3) cy_off = 132;
+          var cy_off = 44;
+          if (global.mod_cfg_cursor == 1) cy_off = 83;
+          if (global.mod_cfg_cursor == 2) cy_off = 103;
+          if (global.mod_cfg_cursor == 3) cy_off = 123;
+          if (global.mod_cfg_cursor == 4) cy_off = 143;
           draw_sprite(spr_heartsmall, 0, 108 + xx, cy_off + 4 + yy);
 
           if (keyboard_check_pressed(vk_down))
           {
-              global.mod_cfg_cursor = (global.mod_cfg_cursor + 1) % 4;
+              global.mod_cfg_cursor = (global.mod_cfg_cursor + 1) % 5;
               snd_play(snd_squeak);
           }
           if (keyboard_check_pressed(vk_up))
           {
-              global.mod_cfg_cursor = (global.mod_cfg_cursor + 3) % 4;
+              global.mod_cfg_cursor = (global.mod_cfg_cursor + 4) % 5;
               snd_play(snd_squeak);
           }
           if (global.mod_cfg_cursor == 0)
@@ -209,6 +215,25 @@ gml_Object_obj_overworldcontroller_Draw_0:
           }
           else if (global.mod_cfg_cursor == 1)
           {
+              if (keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right) || control_check_pressed(0))
+              {
+                  global.mod_sprint_enabled = !global.mod_sprint_enabled;
+                  mod_prompts_save();
+                  snd_play(snd_select);
+                  control_clear(0);
+              }
+          }
+          else if (global.mod_cfg_cursor == 2)
+          {
+              if (keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right) || control_check_pressed(0))
+              {
+                  mod_set_fullscreen(!global.mod_fullscreen);
+                  snd_play(snd_select);
+                  control_clear(0);
+              }
+          }
+          else if (global.mod_cfg_cursor == 3)
+          {
               if (control_check_pressed(0))
               {
                   global.menuno = 11;
@@ -219,17 +244,7 @@ gml_Object_obj_overworldcontroller_Draw_0:
                   exit;
               }
           }
-          else if (global.mod_cfg_cursor == 2)
-          {
-              if (keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right) || control_check_pressed(0))
-              {
-                  global.mod_sprint_enabled = !global.mod_sprint_enabled;
-                  mod_prompts_save();
-                  snd_play(snd_select);
-                  control_clear(0);
-              }
-          }
-          else if (global.mod_cfg_cursor == 3)
+          else if (global.mod_cfg_cursor == 4)
           {
               if (control_check_pressed(0))
               {

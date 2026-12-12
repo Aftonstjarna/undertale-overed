@@ -1,11 +1,13 @@
 # Undertale QoL Mod (GMLoader)
 
-A GMLoader mod for **Undertale (PC Steam v1.08)** that adds four quality-of-life features to the Windows build:
+A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life features to the Windows build:
 
 1. **Dynamic Controller Prompts with In-Game Stepper Override**
 2. **In-Game Achievements (based on the 30 PlayStation Trophies)**
 3. **Overworld Menu Quicksave & `F5` Hotkey**
 4. **Overworld Sprint**
+5. **Press-to-Map Controls Menu**
+6. **In-Game Fullscreen Toggle with Startup Persistence**
 
 > **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, generated sprites/scripts/patched bytecode passed automated decompilation checks, and the Rust installer CLI passed isolated end-to-end patch, restore, and GMLoader overlay verification). Desktop GUI rendering and interactive in-game gameplay testing are pending human verification.
 
@@ -45,6 +47,10 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds four quality-of-life
 - Open **CONTROLS** from Title Screen Settings or the Overworld `CFG` menu to remap **Confirm**, **Cancel**, **Menu**, **Sprint**, and **Quicksave** for both keyboard and controller.
 - Select any row and press Confirm, then press the desired key or controller button (or press `Esc` to cancel); **RESET DEFAULTS** restores the default bindings and saves them to `config.ini`.
 
+### Fullscreen Toggle & Startup Persistence
+- Toggle **FULLSCREEN** (`< ON >` / `< OFF >`) from Title Screen Settings or the Overworld `CFG` menu, or press `F4` anytime.
+- The current fullscreen state is saved to `config.ini` (`fullscreen` under `[Mod]`) and restored automatically when you launch the game again.
+
 ---
 
 ## Controls
@@ -56,6 +62,7 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds four quality-of-life
 | Overworld Menu | `C` / `Ctrl` | North (`Y` / `Triangle` / `X` on Switch) |
 | Hold to Sprint | `Shift` (mappable) | East (mappable independently) |
 | Instant Quicksave | `F5` (mappable) | Optional (mappable, or use `SAVE` in Overworld Menu) |
+| Toggle Fullscreen | `F4` | In Settings / `CFG` menu |
 
 ---
 

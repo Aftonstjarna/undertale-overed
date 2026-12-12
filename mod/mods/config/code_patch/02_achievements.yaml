@@ -70,14 +70,14 @@ gml_Object_obj_settingsmenu_Draw_0:
       if (fun == 1 && harp == 0)
   - type: findreplacetrim
     find: |-
-      menu_max = 4;
+      menu_max = 5;
 
       if (!has_pad)
-          menu_max = 3;
+          menu_max = 4;
     code: |-
-      menu_max = 6;
+      menu_max = 7;
       if (!has_pad)
-          menu_max = 5;
+          menu_max = 6;
   - type: findreplace
     find: |-
       if (menu == 6)
@@ -87,15 +87,15 @@ gml_Object_obj_settingsmenu_Draw_0:
     find: |-
       if (has_pad)
       {
-          if (menu != 4)
+          if (menu != 5)
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
 
-          draw_text(20, 160, scr_gettext("settings_joyconfig"));
+          draw_text(20, 162, scr_gettext("settings_joyconfig"));
       }
     code: |-
-      if (menu != 4)
+      if (menu != 5)
           draw_set_color(c_white);
       else
           draw_set_color(c_yellow);
@@ -108,29 +108,29 @@ gml_Object_obj_settingsmenu_Draw_0:
                   unl_cnt += 1;
           }
       }
-      draw_text(20, 156, "TROPHIES");
-      draw_text(104, 156, string(unl_cnt) + " / 30");
+      draw_text(20, 162, "TROPHIES");
+      draw_text(114, 162, string(unl_cnt) + " / 30");
 
-      if (menu != 5)
+      if (menu != 6)
           draw_set_color(c_white);
       else
           draw_set_color(c_yellow);
-      draw_text(20, 178, "CONTROLS");
-      draw_text(104, 178, "PRESS TO MAP");
+      draw_text(20, 180, "CONTROLS");
+      draw_text(114, 180, "PRESS TO MAP");
 
       if (has_pad)
       {
-          if (menu != 6)
+          if (menu != 7)
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 200, scr_gettext("settings_joyconfig"));
+          draw_text(20, 198, scr_gettext("settings_joyconfig"));
       }
   - type: findreplace
     find: |-
-      if (global.osflavor <= 2 && menu == 4 && menu_engage == 1)
+      if (global.osflavor <= 2 && menu == 5 && menu_engage == 1)
     code: |-
-      if (global.osflavor <= 2 && menu == 4 && menu_engage == 1)
+      if (global.osflavor <= 2 && menu == 5 && menu_engage == 1)
       {
           mod_ach_open = 1;
           menu_engage = 0;
@@ -138,7 +138,7 @@ gml_Object_obj_settingsmenu_Draw_0:
           global.mod_ach_scroll = 0;
           control_clear(0);
       }
-      if (global.osflavor <= 2 && menu == 5 && menu_engage == 1)
+      if (global.osflavor <= 2 && menu == 6 && menu_engage == 1)
       {
           mod_ctrl_open = 1;
           menu_engage = 0;
@@ -147,4 +147,4 @@ gml_Object_obj_settingsmenu_Draw_0:
           global.mod_map_cooldown = 0;
           control_clear(0);
       }
-      if (global.osflavor <= 2 && menu == 6 && menu_engage == 1)
+      if (global.osflavor <= 2 && menu == 7 && menu_engage == 1)

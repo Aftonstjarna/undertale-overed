@@ -27,6 +27,7 @@ global.mod_map_timer = 0;
 global.mod_map_cooldown = 0;
 
 global.mod_sprint_enabled = 1;
+global.mod_fullscreen = 0;
 global.mod_quicksave_toast_timer = 0;
 global.mod_ach_cursor = 0;
 global.mod_ach_scroll = 0;
@@ -46,5 +47,6 @@ if (ossafe_file_exists("config.ini"))
     global.mod_gp_sprint = ini_read_real("Mod", "gp_sprint", gp_face2);
     global.mod_gp_quicksave = ini_read_real("Mod", "gp_quicksave", -1);
     global.mod_sprint_enabled = (ini_read_real("Mod", "sprint_enabled", 1) != 0);
+    global.mod_fullscreen = (ini_read_real("Mod", "fullscreen", 0) != 0);
     ossafe_ini_close();
 }
