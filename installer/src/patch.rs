@@ -13,6 +13,15 @@ pub const VANILLA_V108_SHA256: &str =
 pub const VANILLA_V108_SIZE: u64 = 62_921_978;
 pub const INSTALLER_BACKUP_NAME: &str = "data.win.vanilla.bak";
 pub const GMLOADER_BACKUP_NAME: &str = "backup.win";
+pub const INSTALL_META_NAME: &str = "undertale-qol-install.json";
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct InstalledMeta {
+    pub mod_version: String,
+    pub installed_sha256: String,
+    pub localization_name: Option<String>,
+    pub localization_sha256: Option<String>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PatchManifest {
@@ -73,6 +82,7 @@ pub struct InstallInspection {
     pub data_win_sha256: Option<String>,
     pub data_win_size: Option<u64>,
     pub backup_path: Option<PathBuf>,
+    pub installed_localization: Option<String>,
     pub has_gmloader_exe: bool,
     pub has_mods_dir: bool,
     pub gmloader_ini_autogamestart: Option<String>,
@@ -131,6 +141,21 @@ fn read_autogamestart_setting(game_dir: &Path) -> Option<String> {
     None
 }
 
+fn read_install_meta(game_dir: &Path) -> Option<InstalledMeta> {
+    let raw = fs::read_to_string(game_dir.join(INSTALL_META_NAME)).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+fn write_install_meta(game_dir: &Path, meta: &InstalledMeta) -> Result<()> {
+    let json = serde_json::to_string_pretty(meta)?;
+    fs::write(game_dir.join(INSTALL_META_NAME), format!("{json}\n"))
+        .with_context(|| format!("Failed to write {}", game_dir.join(INSTALL_META_NAME).display()))
+}
+
+fn remove_install_meta(game_dir: &Path) {
+    let _ = fs::remove_file(game_dir.join(INSTALL_META_NAME));
+}
+
 pub fn inspect_install_state(
     game_dir: &Path,
     manifest: &PatchManifest,
@@ -154,6 +179,7 @@ pub fn inspect_install_state(
             data_win_sha256: None,
             data_win_size: None,
             backup_path: find_verified_backup(game_dir, &manifest.vanilla_sha256),
+            installed_localization: None,
             has_gmloader_exe,
             has_mods_dir,
             gmloader_ini_autogamestart,
@@ -162,6 +188,10 @@ pub fn inspect_install_state(
 
     let (hash, size) = sha256_file(&data_win)?;
     let backup_path = find_verified_backup(game_dir, &manifest.vanilla_sha256);
+    let meta = read_install_meta(game_dir);
+    let meta_matches = meta
+        .as_ref()
+        .is_some_and(|m| m.installed_sha256.eq_ignore_ascii_case(&hash));
 
     let state = if hash.eq_ignore_ascii_case(&manifest.vanilla_sha256) {
         InstallState::VanillaReady
@@ -169,6 +199,7 @@ pub fn inspect_install_state(
         .patched_sha256
         .as_deref()
         .is_some_and(|p| hash.eq_ignore_ascii_case(p))
+        || (backup_path.is_some() && meta_matches)
     {
         InstallState::ModInstalled
     } else if backup_path.is_some() {
@@ -177,12 +208,19 @@ pub fn inspect_install_state(
         InstallState::UnknownDataWin
     };
 
+    let installed_localization = if state == InstallState::ModInstalled && meta_matches {
+        meta.and_then(|m| m.localization_name)
+    } else {
+        None
+    };
+
     Ok(InstallInspection {
         game_dir: game_dir.to_path_buf(),
         state,
         data_win_sha256: Some(hash),
         data_win_size: Some(size),
         backup_path,
+        installed_localization,
         has_gmloader_exe,
         has_mods_dir,
         gmloader_ini_autogamestart,
@@ -291,10 +329,24 @@ pub fn generate_bsdiff_patch(
     Ok(manifest)
 }
 
+fn format_localization_label(path: &Path) -> String {
+    let fname = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("localization");
+    if fname.eq_ignore_ascii_case("data.win") {
+        if let Some(parent) = path.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()) {
+            return format!("{parent}/{fname}");
+        }
+    }
+    fname.to_string()
+}
+
 pub fn install_direct_patch(
     game_dir: &Path,
     patch_bytes: &[u8],
     manifest: &PatchManifest,
+    localization_path: Option<&Path>,
     force_reinstall: bool,
     log: &mut dyn FnMut(&str),
 ) -> Result<InstallInspection> {
@@ -307,9 +359,14 @@ pub fn install_direct_patch(
         }
     }
 
+    if let Some(loc_path) = localization_path {
+        crate::localize::validate_localization_file(loc_path)?;
+    }
+
     let inspection = inspect_install_state(game_dir, manifest)?;
     let data_win = game_dir.join("data.win");
     let backup_dest = game_dir.join(INSTALLER_BACKUP_NAME);
+    let switching_localization = inspection.installed_localization.is_some() != localization_path.is_some();
 
     let source_path = match inspection.state {
         InstallState::LinuxNativeDepot => {
@@ -328,7 +385,7 @@ pub fn install_direct_patch(
                 manifest.vanilla_sha256
             );
         }
-        InstallState::ModInstalled if !force_reinstall => {
+        InstallState::ModInstalled if !force_reinstall && !switching_localization => {
             log("Mod is already installed and matches the expected SHA-256.");
             return Ok(inspection);
         }
@@ -382,17 +439,44 @@ pub fn install_direct_patch(
         }
     }
 
+    let (final_bytes, loc_meta) = if let Some(loc_path) = localization_path {
+        let loc_label = format_localization_label(loc_path);
+        log(&format!("Reading localization {loc_label}..."));
+        let loc_bytes = fs::read(loc_path)
+            .with_context(|| format!("Failed to read localization {}", loc_path.display()))?;
+        let loc_hash = sha256_bytes(&loc_bytes);
+        let merged =
+            crate::localize::merge_localization(&source_bytes, &patched_bytes, &loc_bytes, log)?;
+        let merged_hash = sha256_bytes(&merged);
+        (
+            merged,
+            Some(InstalledMeta {
+                mod_version: manifest.mod_version.clone(),
+                installed_sha256: merged_hash,
+                localization_name: Some(loc_label),
+                localization_sha256: Some(loc_hash),
+            }),
+        )
+    } else {
+        (patched_bytes, None)
+    };
+
+    let final_hash = sha256_bytes(&final_bytes);
     let tmp_path = game_dir.join("data.win.qol.tmp");
-    log(&format!("Writing patched data.win ({} bytes)...", patched_bytes.len()));
+    log(&format!("Writing patched data.win ({} bytes)...", final_bytes.len()));
     {
         let mut out = File::create(&tmp_path)
             .with_context(|| format!("Failed to create {}", tmp_path.display()))?;
-        out.write_all(&patched_bytes)?;
+        out.write_all(&final_bytes)?;
         out.sync_all()?;
     }
 
     atomic_replace_file(&tmp_path, &data_win)?;
-    log(&format!("Installed successfully (SHA-256: {patched_hash})."));
+    match loc_meta {
+        Some(meta) => write_install_meta(game_dir, &meta)?,
+        None => remove_install_meta(game_dir),
+    }
+    log(&format!("Installed successfully (SHA-256: {final_hash})."));
 
     inspect_install_state(game_dir, manifest)
 }
@@ -431,6 +515,7 @@ pub fn uninstall_mod(
         let _ = fs::remove_file(&installer_backup);
         log("Removed installer backup data.win.vanilla.bak.");
     }
+    remove_install_meta(game_dir);
 
     log(&format!(
         "Restored vanilla data.win cleanly (SHA-256: {restored_hash})."
@@ -582,20 +667,65 @@ mod tests {
         let initial = inspect_install_state(&game_dir, &manifest).unwrap();
         assert_eq!(initial.state, InstallState::VanillaReady);
 
-        let installed =
-            install_direct_patch(&game_dir, &patch_bytes, &manifest, false, &mut log_fn).unwrap();
+        let installed = install_direct_patch(
+            &game_dir,
+            &patch_bytes,
+            &manifest,
+            None,
+            false,
+            &mut log_fn,
+        )
+        .unwrap();
         assert_eq!(installed.state, InstallState::ModInstalled);
+        assert!(installed.installed_localization.is_none());
         assert_eq!(fs::read(game_dir.join("data.win")).unwrap(), patched);
         assert!(game_dir.join(INSTALLER_BACKUP_NAME).is_file());
 
-        let reinstalled =
-            install_direct_patch(&game_dir, &patch_bytes, &manifest, true, &mut log_fn).unwrap();
+        let reinstalled = install_direct_patch(
+            &game_dir,
+            &patch_bytes,
+            &manifest,
+            None,
+            true,
+            &mut log_fn,
+        )
+        .unwrap();
         assert_eq!(reinstalled.state, InstallState::ModInstalled);
 
         let restored = uninstall_mod(&game_dir, &manifest, &mut log_fn).unwrap();
         assert_eq!(restored.state, InstallState::VanillaReady);
         assert_eq!(fs::read(game_dir.join("data.win")).unwrap(), vanilla);
         assert!(!game_dir.join(INSTALLER_BACKUP_NAME).exists());
+        assert!(!game_dir.join(INSTALL_META_NAME).exists());
+    }
+
+    #[test]
+    fn recognizes_localized_install_from_sidecar_metadata() {
+        let tmp = TempDir::new().unwrap();
+        let game_dir = tmp.path();
+        let vanilla = b"VANILLA_BYTES".to_vec();
+        let merged = b"MERGED_LOC_BYTES".to_vec();
+        fs::write(game_dir.join("data.win"), &merged).unwrap();
+        fs::write(game_dir.join(INSTALLER_BACKUP_NAME), &vanilla).unwrap();
+
+        let manifest = make_manifest(&vanilla, Some(b"ENGLISH_PATCHED"), None);
+        write_install_meta(
+            game_dir,
+            &InstalledMeta {
+                mod_version: "0.1.0".to_string(),
+                installed_sha256: sha256_bytes(&merged),
+                localization_name: Some("ut-ptbr/data.win".to_string()),
+                localization_sha256: Some("abc".to_string()),
+            },
+        )
+        .unwrap();
+
+        let insp = inspect_install_state(game_dir, &manifest).unwrap();
+        assert_eq!(insp.state, InstallState::ModInstalled);
+        assert_eq!(
+            insp.installed_localization.as_deref(),
+            Some("ut-ptbr/data.win")
+        );
     }
 
     #[test]
@@ -608,7 +738,8 @@ mod tests {
 
         let manifest = make_manifest(&vanilla, None, None);
         let mut log_fn = |_: &str| {};
-        let err = install_direct_patch(game_dir, &[], &manifest, false, &mut log_fn).unwrap_err();
+        let err =
+            install_direct_patch(game_dir, &[], &manifest, None, false, &mut log_fn).unwrap_err();
         assert!(err.to_string().contains("Unrecognized data.win"));
         assert_eq!(fs::read(game_dir.join("data.win")).unwrap(), other);
     }

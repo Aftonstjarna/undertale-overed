@@ -891,6 +891,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "dotnet-rng"
+version = "1.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b781548a19f58b4f0742bbd079adb24a4cad97bab583fec2108db20de67ba9c1"
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1758,6 +1764,30 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "libgm"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1b83730eb79be5773767744e1a070b329c6b865dc4420dbbfd48f38e495acc17"
+dependencies = [
+ "bzip2",
+ "dotnet-rng",
+ "image",
+ "libgm-macros",
+ "log",
+ "num_enum",
+]
+
+[[package]]
+name = "libgm-macros"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8ea0af0519edb37a9c37ddf85860060244afc13ab13fa68d7f456c778ad73c8a"
+dependencies = [
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "libloading"
@@ -3209,6 +3239,8 @@ dependencies = [
  "dirs",
  "eframe",
  "hex",
+ "image",
+ "libgm",
  "qbsdiff",
  "rfd",
  "serde",

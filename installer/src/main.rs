@@ -2,6 +2,7 @@
 
 mod assets;
 mod gui;
+mod localize;
 mod patch;
 mod steam;
 
@@ -66,6 +67,10 @@ enum Commands {
         /// Reinstall using a verified vanilla backup if already modded
         #[arg(long)]
         force: bool,
+
+        /// Merge an existing Undertale v1.08 localization data.win (Direct Patch mode only)
+        #[arg(long, visible_alias = "loc", value_name = "FILE")]
+        localization: Option<PathBuf>,
 
         /// Keep AutoGameStart unchanged in GMLoader.ini instead of setting AutoGameStart=false
         #[arg(long)]
@@ -150,6 +155,9 @@ fn main() -> Result<()> {
             if let Some(bak) = &insp.backup_path {
                 println!("Backup:   {}", bak.display());
             }
+            if let Some(loc) = &insp.installed_localization {
+                println!("Loc:      {loc}");
+            }
             println!("GMLoader: {} (mods/: {})", insp.has_gmloader_exe, insp.has_mods_dir);
             if let Some(val) = &insp.gmloader_ini_autogamestart {
                 println!("AutoGameStart={val}");
@@ -167,6 +175,7 @@ fn main() -> Result<()> {
             manifest,
             gmloader_zip,
             force,
+            localization,
             keep_autogamestart,
         }) => {
             let game_dir = resolve_target_game_dir(cli.game_dir)?;
@@ -181,12 +190,19 @@ fn main() -> Result<()> {
                         &game_dir,
                         &payload.bytes,
                         &resolved_manifest,
+                        localization.as_deref(),
                         force,
                         &mut log,
                     )?;
                     println!("Final state: {}", insp.state.label());
+                    if let Some(loc) = &insp.installed_localization {
+                        println!("Localization: {loc}");
+                    }
                 }
                 CliInstallMode::Gmloader => {
+                    if localization.is_some() {
+                        bail!("--localization is only supported with --mode direct.");
+                    }
                     let payload = resolve_gmloader_zip(gmloader_zip.as_deref())?;
                     println!("Loaded {} ({} bytes).", payload.source_label, payload.bytes.len());
                     let base_manifest = load_default_manifest();

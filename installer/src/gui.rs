@@ -60,6 +60,7 @@ enum UiEvent {
     PickedGameFolder(Option<PathBuf>),
     PickedPatchFile(Option<PathBuf>),
     PickedZipFile(Option<PathBuf>),
+    PickedLocalizationFile(Option<PathBuf>),
 }
 
 pub fn build_taste_fonts() -> FontDefinitions {
@@ -412,6 +413,7 @@ pub struct InstallerApp {
     force_reinstall: bool,
     custom_patch_path: Option<PathBuf>,
     custom_zip_path: Option<PathBuf>,
+    localization_path: Option<PathBuf>,
     inspection: Option<InstallInspection>,
     last_error: Option<String>,
     logs: Vec<String>,
@@ -448,6 +450,7 @@ impl InstallerApp {
             force_reinstall: false,
             custom_patch_path: None,
             custom_zip_path: None,
+            localization_path: None,
             inspection: None,
             last_error: None,
             logs,
@@ -526,6 +529,7 @@ impl InstallerApp {
         let set_autogamestart_false = self.set_autogamestart_false;
         let custom_patch = self.custom_patch_path.clone();
         let custom_zip = self.custom_zip_path.clone();
+        let localization = self.localization_path.clone();
         let default_manifest = self.manifest.clone();
 
         let (tx, rx) = mpsc::channel();
@@ -548,6 +552,7 @@ impl InstallerApp {
                             &game_dir,
                             &payload.bytes,
                             &manifest,
+                            localization.as_deref(),
                             force,
                             &mut log,
                         )
@@ -648,6 +653,22 @@ impl InstallerApp {
         });
     }
 
+    fn trigger_pick_localization(&mut self, ctx: &egui::Context) {
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        self.busy = true;
+        let ctx_clone = ctx.clone();
+
+        thread::spawn(move || {
+            let picked = rfd::FileDialog::new()
+                .set_title("Select Localization data.win")
+                .add_filter("GameMaker data.win", &["win"])
+                .pick_file();
+            let _ = tx.send(UiEvent::PickedLocalizationFile(picked));
+            ctx_clone.request_repaint();
+        });
+    }
+
     fn poll_worker(&mut self, ctx: &egui::Context) {
         let mut events = Vec::new();
         if let Some(rx) = &self.rx {
@@ -709,6 +730,26 @@ impl InstallerApp {
                         self.logs
                             .push(format!("Selected GMLoader zip: {}", path.display()));
                         self.custom_zip_path = Some(path);
+                    }
+                }
+                UiEvent::PickedLocalizationFile(opt) => {
+                    finish_worker = true;
+                    if let Some(path) = opt {
+                        match crate::localize::validate_localization_file(&path) {
+                            Ok(()) => {
+                                self.logs.push(format!(
+                                    "Selected localization: {}",
+                                    path.display()
+                                ));
+                                self.localization_path = Some(path);
+                                self.last_error = None;
+                            }
+                            Err(err) => {
+                                let msg = format!("{err:#}");
+                                self.logs.push(format!("Localization error: {msg}"));
+                                self.last_error = Some(msg);
+                            }
+                        }
                     }
                 }
             }
@@ -940,12 +981,24 @@ impl eframe::App for InstallerApp {
                                                 "* Vanilla data.win v1.08 verified. Ready to patch.",
                                                 "Original file will be copied to data.win.vanilla.bak before patching.",
                                             ),
-                                            InstallState::ModInstalled => (
-                                                "PATCHED",
-                                                TASTE_ACCENT,
-                                                "* Undertale QoL Mod is active and verified.",
-                                                "Patched data.win matches this installer.",
-                                            ),
+                                            InstallState::ModInstalled => {
+                                                if let Some(loc_name) = &insp.installed_localization {
+                                                    let _ = loc_name;
+                                                    (
+                                                        "PATCHED + LOC",
+                                                        TASTE_ACCENT,
+                                                        "* Undertale QoL Mod + localization is active.",
+                                                        "Restore Vanilla anytime using your verified backup.",
+                                                    )
+                                                } else {
+                                                    (
+                                                        "PATCHED",
+                                                        TASTE_ACCENT,
+                                                        "* Undertale QoL Mod is active and verified.",
+                                                        "Patched data.win matches this installer.",
+                                                    )
+                                                }
+                                            }
                                             InstallState::ModifiedWithVanillaBackup => (
                                                 "BACKUP FOUND",
                                                 TASTE_ACCENT,
@@ -962,7 +1015,7 @@ impl eframe::App for InstallerApp {
                                                 "UNRECOGNIZED",
                                                 TASTE_CURSOR,
                                                 "* data.win does not match vanilla PC Steam v1.08.",
-                                                "Verify game files in Steam before installing.",
+                                                "Verify game files in Steam first, then pick any localization file below to merge it.",
                                             ),
                                             InstallState::MissingDataWin => (
                                                 "MISSING",
@@ -974,6 +1027,13 @@ impl eframe::App for InstallerApp {
 
                                         ui.horizontal_wrapped(|ui| {
                                             draw_status_tag(ui, tag_label, tag_color);
+                                            if let Some(loc_name) = &insp.installed_localization {
+                                                ui.label(
+                                                    egui::RichText::new(loc_name)
+                                                        .font(font_micro(10.0))
+                                                        .color(TASTE_ACCENT),
+                                                );
+                                            }
                                             if let Some(hash) = &insp.data_win_sha256 {
                                                 ui.label(
                                                     egui::RichText::new(format!(
@@ -1085,6 +1145,83 @@ impl eframe::App for InstallerApp {
                                     )
                                     .wrap(),
                                 );
+
+                                // Optional localization file row
+                                let loc_display = self
+                                    .localization_path
+                                    .as_ref()
+                                    .map(|p| {
+                                        let fname = p
+                                            .file_name()
+                                            .and_then(|n| n.to_str())
+                                            .unwrap_or("data.win");
+                                        if fname.eq_ignore_ascii_case("data.win") {
+                                            if let Some(parent) = p
+                                                .parent()
+                                                .and_then(|d| d.file_name())
+                                                .and_then(|n| n.to_str())
+                                            {
+                                                return format!("{parent}/{fname}");
+                                            }
+                                        }
+                                        fname.to_string()
+                                    })
+                                    .unwrap_or_else(|| "None (Default EN/JA)".to_string());
+
+                                ui.allocate_ui_with_layout(
+                                    Vec2::new(row_w, 30.0),
+                                    Layout::right_to_left(Align::Center),
+                                    |ui| {
+                                        if self.localization_path.is_some()
+                                            && ui.add_enabled(!self.busy, egui::Button::new("Clear")).clicked()
+                                        {
+                                            self.localization_path = None;
+                                        }
+                                        if ui
+                                            .add_enabled(!self.busy, egui::Button::new("Choose..."))
+                                            .clicked()
+                                        {
+                                            self.trigger_pick_localization(ctx);
+                                        }
+                                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                            ui.label(
+                                                egui::RichText::new("LOC:")
+                                                    .font(font_micro(10.0))
+                                                    .color(TASTE_INK_SOFT),
+                                            );
+                                            let loc_color = if self.localization_path.is_some() {
+                                                TASTE_ACCENT
+                                            } else {
+                                                TASTE_INK_SOFT
+                                            };
+                                            let mut lbl = ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(&loc_display)
+                                                        .font(font_pixel(14.0))
+                                                        .color(loc_color),
+                                                )
+                                                .truncate(),
+                                            );
+                                            if let Some(p) = &self.localization_path {
+                                                lbl = lbl.on_hover_text(p.display().to_string());
+                                            }
+                                            let _ = lbl;
+                                        });
+                                    },
+                                );
+
+                                if self.localization_path.is_some() {
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(format!(
+                                                "* Combines translated text, fonts, and sprites from {loc_display} with Undertale QoL Mod."
+                                            ))
+                                            .font(font_pixel(13.0))
+                                            .color(TASTE_ACCENT),
+                                        )
+                                        .wrap(),
+                                    );
+                                }
                             }
                             InstallMode::GmloaderOverlay => {
                                 ui.checkbox(
@@ -1205,14 +1342,21 @@ impl eframe::App for InstallerApp {
                                 .as_ref()
                                 .is_some_and(|i| i.backup_path.is_some());
 
-                        let install_label =
-                            match (self.mode, self.inspection.as_ref().map(|i| i.state)) {
-                                (InstallMode::DirectPatch, Some(InstallState::ModInstalled)) => {
-                                    "Reinstall Mod"
-                                }
-                                (InstallMode::DirectPatch, _) => "Install Mod",
-                                (InstallMode::GmloaderOverlay, _) => "Extract Overlay",
-                            };
+                        let install_label = match (
+                            self.mode,
+                            self.inspection.as_ref().map(|i| i.state),
+                            self.localization_path.is_some(),
+                        ) {
+                            (InstallMode::DirectPatch, Some(InstallState::ModInstalled), true) => {
+                                "Reinstall with Localization"
+                            }
+                            (InstallMode::DirectPatch, _, true) => "Install with Localization",
+                            (InstallMode::DirectPatch, Some(InstallState::ModInstalled), false) => {
+                                "Reinstall Mod"
+                            }
+                            (InstallMode::DirectPatch, _, false) => "Install Mod",
+                            (InstallMode::GmloaderOverlay, _, _) => "Extract Overlay",
+                        };
 
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = 14.0;
