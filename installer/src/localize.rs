@@ -280,6 +280,8 @@ struct GmsData {
     display_name: String,
     txtr: Vec<RawTexturePage>,
     tpags: Vec<RawTpagItem>,
+    in_chunk_tpag_count: usize,
+    winpack_tpag_count: usize,
     fonts: Vec<RawFont>,
     font_tail: Vec<u8>,
     sprites: Vec<RawSprite>,
@@ -296,16 +298,75 @@ impl GmsData {
             .with_context(|| format!("Unknown GM string pointer 0x{ptr:08X}"))
     }
 
-    fn resolve_str_opt<'a>(
-        strings: &'a [String],
+    fn resolve_str_text_opt(
+        bytes: &[u8],
+        strings: &[String],
         str_ptr_to_id: &HashMap<u32, usize>,
         ptr: u32,
-    ) -> Result<Option<&'a str>> {
+    ) -> Result<Option<String>> {
         if ptr == 0 {
             return Ok(None);
         }
-        let id = Self::resolve_str_id(str_ptr_to_id, ptr)?;
-        Ok(Some(strings[id].as_str()))
+        if let Some(&id) = str_ptr_to_id.get(&ptr) {
+            return Ok(Some(strings[id].clone()));
+        }
+        let start = ptr as usize;
+        if start < bytes.len() {
+            let max_end = bytes.len().min(start.saturating_add(65_536));
+            if let Some(rel_nul) = bytes[start..max_end].iter().position(|&b| b == 0) {
+                return Ok(Some(
+                    String::from_utf8_lossy(&bytes[start..start + rel_nul]).into_owned(),
+                ));
+            }
+        }
+        bail!("Unknown GM string pointer 0x{ptr:08X}")
+    }
+
+    fn resolve_or_parse_tpag(
+        bytes: &[u8],
+        tp_ptr: u32,
+        txtr_len: usize,
+        tpags: &mut Vec<RawTpagItem>,
+        tpag_ptr_to_idx: &mut HashMap<u32, usize>,
+        winpack_tpag_count: &mut usize,
+    ) -> Result<usize> {
+        if tp_ptr == 0 {
+            bail!("Unexpected null TPAG pointer");
+        }
+        if let Some(&idx) = tpag_ptr_to_idx.get(&tp_ptr) {
+            return Ok(idx);
+        }
+        // WinPack / TranslaTale places extra TPAG entries outside the TPAG chunk with
+        // texturePageId offset by +1.
+        let pos = tp_ptr as usize;
+        if !pos.checked_add(22).is_some_and(|end| end <= bytes.len()) {
+            bail!("Out-of-chunk WinPack TPAG pointer 0x{tp_ptr:08X} out of file bounds");
+        }
+        let raw_page_id = read_i16_at(bytes, pos + 20)?;
+        let adjusted = i32::from(raw_page_id) - 1;
+        if adjusted < 0 || (adjusted as usize) >= txtr_len {
+            bail!(
+                "WinPack TPAG at 0x{tp_ptr:08X} texture page ID {raw_page_id} (adjusted {adjusted}) out of range (txtr_len={txtr_len})"
+            );
+        }
+        let item = RawTpagItem {
+            source_x: read_u16_at(bytes, pos)?,
+            source_y: read_u16_at(bytes, pos + 2)?,
+            source_width: read_u16_at(bytes, pos + 4)?,
+            source_height: read_u16_at(bytes, pos + 6)?,
+            target_x: read_u16_at(bytes, pos + 8)?,
+            target_y: read_u16_at(bytes, pos + 10)?,
+            target_width: read_u16_at(bytes, pos + 12)?,
+            target_height: read_u16_at(bytes, pos + 14)?,
+            bounding_width: read_u16_at(bytes, pos + 16)?,
+            bounding_height: read_u16_at(bytes, pos + 18)?,
+            texture_page_id: adjusted as usize,
+        };
+        let new_idx = tpags.len();
+        tpags.push(item);
+        tpag_ptr_to_idx.insert(tp_ptr, new_idx);
+        *winpack_tpag_count += 1;
+        Ok(new_idx)
     }
 
     fn parse(bytes: &[u8]) -> Result<Self> {
@@ -327,47 +388,51 @@ impl GmsData {
             bail!("Expected GameMaker Studio 1.x Undertale v1.08 data.win, got GMS version {major_version}");
         }
 
-        // 2. STRG (direct pointer lookup ignores inter-string dead-byte gaps)
+        // 2. STRG (direct pointer lookup ignores inter-string dead-byte gaps and cross-chunk WinPack strings)
         let strg = *chunks.get(b"STRG").context("Missing STRG chunk")?;
         let str_ptrs = read_pointer_table(bytes, strg)?;
         let mut strings = Vec::with_capacity(str_ptrs.len());
         let mut str_ptr_to_id = HashMap::with_capacity(str_ptrs.len());
         for (id, ptr) in str_ptrs.into_iter().enumerate() {
-            if ptr + 4 > strg.end {
-                bail!("STRG entry pointer 0x{ptr:08X} out of chunk bounds");
+            if ptr == 0 {
+                strings.push(String::new());
+                continue;
+            }
+            if ptr + 4 > bytes.len() {
+                bail!("STRG entry pointer 0x{ptr:08X} out of file bounds");
             }
             let len = read_u32_at(bytes, ptr)? as usize;
             let text_start = ptr + 4;
-            let text_end = text_start + len;
-            if text_end > strg.end {
-                bail!("STRG string at 0x{ptr:08X} overflows STRG chunk");
-            }
+            let text_end = text_start
+                .checked_add(len)
+                .filter(|&end| end <= bytes.len())
+                .with_context(|| format!("STRG string at 0x{ptr:08X} overflows file bounds"))?;
             strings.push(String::from_utf8_lossy(&bytes[text_start..text_end]).into_owned());
             str_ptr_to_id.insert(text_start as u32, id);
         }
 
-        let display_name = Self::resolve_str_opt(
+        let display_name = Self::resolve_str_text_opt(
+            bytes,
             &strings,
             &str_ptr_to_id,
             read_u32_at(bytes, gen8.start + 100)?,
         )?
-        .context("Missing GEN8 display_name string")?
-        .to_string();
+        .context("Missing GEN8 display_name string")?;
 
         // 3. TXTR
         let txtr_span = *chunks.get(b"TXTR").context("Missing TXTR chunk")?;
         let txtr_ptrs = read_pointer_table(bytes, txtr_span)?;
         let mut txtr = Vec::with_capacity(txtr_ptrs.len());
         for ptr in txtr_ptrs {
-            if ptr + 8 > txtr_span.end {
-                bail!("TXTR entry at 0x{ptr:08X} out of chunk bounds");
+            if ptr + 8 > bytes.len() {
+                bail!("TXTR entry at 0x{ptr:08X} out of file bounds");
             }
             let scaled = read_u32_at(bytes, ptr)?;
             let blob_ptr = read_u32_at(bytes, ptr + 4)? as usize;
             if blob_ptr == 0 {
                 bail!("External texture page encountered in data.win (not supported)");
             }
-            let png = slice_png_at(bytes, blob_ptr, txtr_span.end)?;
+            let png = slice_png_at(bytes, blob_ptr, bytes.len())?;
             txtr.push(RawTexturePage { scaled, png });
         }
 
@@ -377,7 +442,7 @@ impl GmsData {
         let mut tpag_ptr_to_idx = HashMap::with_capacity(tpag_ptrs.len());
         let mut tpags = Vec::with_capacity(tpag_ptrs.len());
         for (idx, ptr) in tpag_ptrs.into_iter().enumerate() {
-            if ptr + 22 > tpag_span.end {
+            if ptr + 22 > bytes.len() {
                 bail!("TPAG item {idx} at 0x{ptr:08X} out of bounds");
             }
             tpag_ptr_to_idx.insert(ptr as u32, idx);
@@ -395,24 +460,26 @@ impl GmsData {
                 texture_page_id: read_u16_at(bytes, ptr + 20)? as usize,
             });
         }
+        let in_chunk_tpag_count = tpags.len();
+        let mut winpack_tpag_count = 0usize;
 
         // 5. FONT
         let font_span = *chunks.get(b"FONT").context("Missing FONT chunk")?;
         let font_ptrs = read_pointer_table(bytes, font_span)?;
         let mut fonts = Vec::with_capacity(font_ptrs.len());
-        let mut max_glyph_end = font_span.start + 4 + font_ptrs.len() * 4;
+        let mut max_glyph_end = (font_span.start + 4 + font_ptrs.len() * 4).min(font_span.end);
         for (idx, ptr) in font_ptrs.into_iter().enumerate() {
-            if ptr + 44 > font_span.end {
+            if ptr + 44 > bytes.len() {
                 bail!("FONT[{idx}] at 0x{ptr:08X} out of bounds");
             }
             let name_str_id =
                 Self::resolve_str_id(&str_ptr_to_id, read_u32_at(bytes, ptr)?)?;
-            let display_name = Self::resolve_str_opt(
+            let display_name = Self::resolve_str_text_opt(
+                bytes,
                 &strings,
                 &str_ptr_to_id,
                 read_u32_at(bytes, ptr + 4)?,
-            )?
-            .map(str::to_string);
+            )?;
             let em_size_raw = read_u32_at(bytes, ptr + 8)?;
             let bold = read_u32_at(bytes, ptr + 12)?;
             let italic = read_u32_at(bytes, ptr + 16)?;
@@ -421,9 +488,15 @@ impl GmsData {
             let anti_alias = read_u8_at(bytes, ptr + 23)?;
             let range_end = read_u32_at(bytes, ptr + 24)?;
             let tpag_ptr = read_u32_at(bytes, ptr + 28)?;
-            let tpag_idx = *tpag_ptr_to_idx
-                .get(&tpag_ptr)
-                .with_context(|| format!("FONT[{idx}] references unknown TPAG 0x{tpag_ptr:08X}"))?;
+            let tpag_idx = Self::resolve_or_parse_tpag(
+                bytes,
+                tpag_ptr,
+                txtr.len(),
+                &mut tpags,
+                &mut tpag_ptr_to_idx,
+                &mut winpack_tpag_count,
+            )
+            .with_context(|| format!("FONT[{idx}] TPAG pointer 0x{tpag_ptr:08X}"))?;
             let scale_x = read_f32_at(bytes, ptr + 32)?;
             let scale_y = read_f32_at(bytes, ptr + 36)?;
             let mut cursor = ptr + 40;
@@ -432,14 +505,17 @@ impl GmsData {
             }
             let g_cnt = read_u32_at(bytes, cursor)? as usize;
             cursor += 4;
-            if cursor + g_cnt * 4 > font_span.end {
+            let glyph_list_end = cursor + g_cnt * 4;
+            if glyph_list_end > bytes.len() {
                 bail!("FONT[{idx}] glyph pointer table out of bounds");
             }
-            max_glyph_end = max_glyph_end.max(cursor + g_cnt * 4);
+            if glyph_list_end >= font_span.start && glyph_list_end <= font_span.end {
+                max_glyph_end = max_glyph_end.max(glyph_list_end);
+            }
             let mut glyphs = Vec::with_capacity(g_cnt);
             for gi in 0..g_cnt {
                 let g_ptr = read_u32_at(bytes, cursor + gi * 4)? as usize;
-                if g_ptr + 16 > font_span.end {
+                if g_ptr + 16 > bytes.len() {
                     bail!("FONT[{idx}] glyph[{gi}] out of bounds");
                 }
                 let ch_raw = read_u16_at(bytes, g_ptr)?;
@@ -451,10 +527,12 @@ impl GmsData {
                 let offset = read_i16_at(bytes, g_ptr + 12)?;
                 let k_cnt = read_u16_at(bytes, g_ptr + 14)? as usize;
                 let g_end = g_ptr + 16 + k_cnt * 4;
-                if g_end > font_span.end {
+                if g_end > bytes.len() {
                     bail!("FONT[{idx}] glyph[{gi}] kernings out of bounds");
                 }
-                max_glyph_end = max_glyph_end.max(g_end);
+                if g_end >= font_span.start && g_end <= font_span.end {
+                    max_glyph_end = max_glyph_end.max(g_end);
+                }
                 let mut kernings = Vec::with_capacity(k_cnt);
                 for ki in 0..k_cnt {
                     let kp = g_ptr + 16 + ki * 4;
@@ -488,14 +566,18 @@ impl GmsData {
                 glyphs,
             });
         }
-        let font_tail = bytes[max_glyph_end..font_span.end].to_vec();
+        let font_tail = if max_glyph_end <= font_span.end {
+            bytes[max_glyph_end..font_span.end].to_vec()
+        } else {
+            Vec::new()
+        };
 
         // 6. SPRT
         let sprt_span = *chunks.get(b"SPRT").context("Missing SPRT chunk")?;
         let sprt_ptrs = read_pointer_table(bytes, sprt_span)?;
         let mut sprites = Vec::with_capacity(sprt_ptrs.len());
         for (idx, ptr) in sprt_ptrs.into_iter().enumerate() {
-            if ptr + 60 > sprt_span.end {
+            if ptr + 60 > bytes.len() {
                 bail!("SPRT[{idx}] at 0x{ptr:08X} out of bounds");
             }
             let name_str_id =
@@ -517,7 +599,7 @@ impl GmsData {
             let frame_cnt = read_u32_at(bytes, ptr + 56)? as usize;
             let frames_pos = ptr + 60;
             let masks_pos = frames_pos + frame_cnt * 4;
-            if masks_pos + 4 > sprt_span.end {
+            if masks_pos + 4 > bytes.len() {
                 bail!("SPRT[{idx}] frames out of bounds (count={frame_cnt})");
             }
             let mut tpag_indices = Vec::with_capacity(frame_cnt);
@@ -526,8 +608,16 @@ impl GmsData {
                 if tp_ptr == 0 {
                     tpag_indices.push(None);
                 } else {
-                    let tp_idx = *tpag_ptr_to_idx.get(&tp_ptr).with_context(|| {
-                        format!("SPRT[{idx}] frame[{fi}] references unknown TPAG 0x{tp_ptr:08X}")
+                    let tp_idx = Self::resolve_or_parse_tpag(
+                        bytes,
+                        tp_ptr,
+                        txtr.len(),
+                        &mut tpags,
+                        &mut tpag_ptr_to_idx,
+                        &mut winpack_tpag_count,
+                    )
+                    .with_context(|| {
+                        format!("SPRT[{idx}] frame[{fi}] TPAG pointer 0x{tp_ptr:08X}")
                     })?;
                     tpag_indices.push(Some(tp_idx));
                 }
@@ -539,7 +629,7 @@ impl GmsData {
             let mut mask_bytes = Vec::with_capacity(mask_cnt);
             let mut mp = masks_pos + 4;
             for _ in 0..mask_cnt {
-                if mp + mask_byte_len > sprt_span.end {
+                if mp + mask_byte_len > bytes.len() {
                     bail!("SPRT[{idx}] collision mask out of bounds");
                 }
                 mask_bytes.push(bytes[mp..mp + mask_byte_len].to_vec());
@@ -571,7 +661,7 @@ impl GmsData {
         let bgnd_ptrs = read_pointer_table(bytes, bgnd_span)?;
         let mut backgrounds = Vec::with_capacity(bgnd_ptrs.len());
         for (idx, ptr) in bgnd_ptrs.into_iter().enumerate() {
-            if ptr + 20 > bgnd_span.end {
+            if ptr + 20 > bytes.len() {
                 bail!("BGND[{idx}] at 0x{ptr:08X} out of bounds");
             }
             let name_str_id =
@@ -583,9 +673,17 @@ impl GmsData {
             let tpag_idx = if tp_ptr == 0 {
                 None
             } else {
-                Some(*tpag_ptr_to_idx.get(&tp_ptr).with_context(|| {
-                    format!("BGND[{idx}] references unknown TPAG 0x{tp_ptr:08X}")
-                })?)
+                Some(
+                    Self::resolve_or_parse_tpag(
+                        bytes,
+                        tp_ptr,
+                        txtr.len(),
+                        &mut tpags,
+                        &mut tpag_ptr_to_idx,
+                        &mut winpack_tpag_count,
+                    )
+                    .with_context(|| format!("BGND[{idx}] TPAG pointer 0x{tp_ptr:08X}"))?,
+                )
             };
             backgrounds.push(RawBackground {
                 name_str_id,
@@ -601,15 +699,15 @@ impl GmsData {
         let room_ptrs = read_pointer_table(bytes, room_span)?;
         let mut room_captions = Vec::with_capacity(room_ptrs.len());
         for (idx, ptr) in room_ptrs.into_iter().enumerate() {
-            if ptr + 8 > room_span.end {
+            if ptr + 8 > bytes.len() {
                 bail!("ROOM[{idx}] at 0x{ptr:08X} out of bounds");
             }
-            let cap = Self::resolve_str_opt(
+            let cap = Self::resolve_str_text_opt(
+                bytes,
                 &strings,
                 &str_ptr_to_id,
                 read_u32_at(bytes, ptr + 4)?,
-            )?
-            .map(str::to_string);
+            )?;
             room_captions.push(cap);
         }
 
@@ -619,18 +717,21 @@ impl GmsData {
         let mut seen_bc_starts: HashSet<usize> = HashSet::with_capacity(code_ptrs.len());
         let mut codes = Vec::with_capacity(code_ptrs.len());
         for (idx, ptr) in code_ptrs.into_iter().enumerate() {
-            if ptr + 20 > code_span.end {
+            if ptr + 20 > bytes.len() {
                 bail!("CODE[{idx}] at 0x{ptr:08X} out of bounds");
             }
-            let name_id = Self::resolve_str_id(&str_ptr_to_id, read_u32_at(bytes, ptr)?)?;
-            let name = strings[name_id].clone();
+            let name = Self::resolve_str_text_opt(
+                bytes,
+                &strings,
+                &str_ptr_to_id,
+                read_u32_at(bytes, ptr)?,
+            )?
+            .with_context(|| format!("CODE[{idx}] missing name string"))?;
             let length = read_u32_at(bytes, ptr + 4)? as usize;
             let bc_rel = read_i32_at(bytes, ptr + 12)?;
             let bc_abs_i64 = i64::from((ptr + 12) as u32) + i64::from(bc_rel);
-            if bc_abs_i64 < code_span.start as i64
-                || bc_abs_i64 + length as i64 > code_span.end as i64
-            {
-                bail!("CODE[{idx}] ({name}) bytecode range out of chunk bounds");
+            if bc_abs_i64 < 0 || bc_abs_i64 + length as i64 > bytes.len() as i64 {
+                bail!("CODE[{idx}] ({name}) bytecode range out of file bounds");
             }
             let bc_abs = bc_abs_i64 as usize;
 
@@ -672,7 +773,7 @@ impl GmsData {
                                 .clone();
                             push_strings.push(PushStringSite {
                                 instr_idx: instr_count,
-                                rel_operand_offset: pc - code_span.start,
+                                rel_operand_offset: pc.saturating_sub(code_span.start),
                                 str_id,
                                 text,
                             });
@@ -717,6 +818,8 @@ impl GmsData {
             display_name,
             txtr,
             tpags,
+            in_chunk_tpag_count,
+            winpack_tpag_count,
             fonts,
             font_tail,
             sprites,
@@ -1615,7 +1718,13 @@ pub fn merge_localization(
         }
     }
 
-    // 2. Merge TPAG items
+    // 2. Merge TPAG items (out-of-chunk WinPack TPAG entries always append as standard IFF TPAGs)
+    if loc.winpack_tpag_count > 0 {
+        log(&format!(
+            "Normalized {} out-of-chunk WinPack/TranslaTale TPAG entries into standard TPAG chunk.",
+            loc.winpack_tpag_count
+        ));
+    }
     let van_tp_len = vanilla.tpags.len();
     let mut merged_tpags = qol.tpags.clone();
     let mut tpag_map = vec![0usize; loc.tpags.len()];
@@ -1628,7 +1737,7 @@ pub fn merge_localization(
         })?;
         let mut remapped = item.clone();
         remapped.texture_page_id = mapped_tex;
-        if i < van_tp_len && i < merged_tpags.len() {
+        if i < van_tp_len && i < loc.in_chunk_tpag_count && i < merged_tpags.len() {
             merged_tpags[i] = remapped;
             tpag_map[i] = i;
         } else {
@@ -2186,5 +2295,231 @@ mod tests {
         assert_eq!(mrg_map.get("item_name_1").copied(), Some("Doce Monstro"));
         assert!(mrg_map["obj_introimage_70"].starts_with("Há muito tempo^1, dois"));
         assert!(mrg_map["obj_introimage_71"].starts_with("Um dia^1, uma guerra"));
+    }
+
+    #[test]
+    fn parses_winpack_out_of_chunk_tpag_and_cross_chunk_data() {
+        fn append_chunk(buf: &mut Vec<u8>, name: &[u8; 4], data: &[u8]) {
+            buf.extend_from_slice(name);
+            buf.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            buf.extend_from_slice(data);
+        }
+
+        let mut wad = Vec::new();
+        wad.extend_from_slice(b"FORM");
+        wad.extend_from_slice(&0u32.to_le_bytes());
+
+        // 1. STRG chunk with 3 in-chunk entries ("fnt", "spr", "bg")
+        let strg_start = wad.len() + 8;
+        let mut strg_data = Vec::new();
+        let names = [b"fnt".as_slice(), b"spr".as_slice(), b"bg".as_slice()];
+        strg_data.extend_from_slice(&(names.len() as u32).to_le_bytes());
+        let ptr_table_base = strg_data.len();
+        strg_data.resize(ptr_table_base + names.len() * 4, 0);
+        let mut str_text_ptrs = Vec::new();
+        for (i, n) in names.iter().enumerate() {
+            let abs_entry = strg_start + strg_data.len();
+            write_u32_at(&mut strg_data, ptr_table_base + i * 4, abs_entry as u32).unwrap();
+            strg_data.extend_from_slice(&(n.len() as u32).to_le_bytes());
+            str_text_ptrs.push((strg_start + strg_data.len()) as u32);
+            strg_data.extend_from_slice(n);
+            strg_data.push(0);
+        }
+        while strg_data.len() % 4 != 0 {
+            strg_data.push(0);
+        }
+
+        // Reserve placeholders for tail offsets inside an appended blob after AUDO
+        // Layout: GEN8, STRG, TXTR, TPAG, FONT, SPRT, BGND, ROOM, CODE, AUDO, [extra WinPack tail]
+        let mut gen8_data = vec![0u8; 104];
+        gen8_data[1] = 16; // wad_version
+        write_u32_at(&mut gen8_data, 44, 1).unwrap(); // GMS 1.x
+
+        let gen8_chunk_start = wad.len() + 8;
+        append_chunk(&mut wad, b"GEN8", &gen8_data);
+        append_chunk(&mut wad, b"STRG", &strg_data);
+
+        let txtr_data_start = wad.len() + 8;
+        let mut txtr_data = vec![0u8; 16];
+        write_u32_at(&mut txtr_data, 0, 1).unwrap();
+        write_u32_at(&mut txtr_data, 4, (txtr_data_start + 8) as u32).unwrap();
+        write_u32_at(&mut txtr_data, 8, 1).unwrap(); // scaled = 1
+        // blob_ptr at txtr_data_start + 12 patched once tail position is known
+        append_chunk(&mut wad, b"TXTR", &txtr_data);
+
+        append_chunk(&mut wad, b"TPAG", &0u32.to_le_bytes());
+
+        let font_data_start = wad.len() + 8;
+        let mut font_data = vec![0u8; 52];
+        write_u32_at(&mut font_data, 0, 1).unwrap();
+        write_u32_at(&mut font_data, 4, (font_data_start + 8) as u32).unwrap();
+        write_u32_at(&mut font_data, 8, str_text_ptrs[0]).unwrap();
+        write_u32_at(&mut font_data, 8 + 8, 12).unwrap();
+        write_u16_le(&mut font_data, 8 + 20, 32);
+        font_data[8 + 22] = 1;
+        write_u32_at(&mut font_data, 8 + 24, 127).unwrap();
+        write_u32_at(&mut font_data, 8 + 32, 1.0f32.to_bits()).unwrap();
+        write_u32_at(&mut font_data, 8 + 36, 1.0f32.to_bits()).unwrap();
+        // tpag_ptr at font_data_start + 8 + 28 patched below
+        append_chunk(&mut wad, b"FONT", &font_data);
+
+        let sprt_data_start = wad.len() + 8;
+        let mut sprt_data = vec![0u8; 76];
+        write_u32_at(&mut sprt_data, 0, 1).unwrap();
+        write_u32_at(&mut sprt_data, 4, (sprt_data_start + 8) as u32).unwrap();
+        write_u32_at(&mut sprt_data, 8, str_text_ptrs[1]).unwrap();
+        write_u32_at(&mut sprt_data, 8 + 4, 16).unwrap();
+        write_u32_at(&mut sprt_data, 8 + 8, 16).unwrap();
+        write_u32_at(&mut sprt_data, 8 + 56, 1).unwrap();
+        // tpag_ptr at sprt_data_start + 8 + 60 patched below
+        append_chunk(&mut wad, b"SPRT", &sprt_data);
+
+        let bgnd_data_start = wad.len() + 8;
+        let mut bgnd_data = vec![0u8; 28];
+        write_u32_at(&mut bgnd_data, 0, 1).unwrap();
+        write_u32_at(&mut bgnd_data, 4, (bgnd_data_start + 8) as u32).unwrap();
+        write_u32_at(&mut bgnd_data, 8, str_text_ptrs[2]).unwrap();
+        // tpag_ptr at bgnd_data_start + 8 + 16 patched below
+        append_chunk(&mut wad, b"BGND", &bgnd_data);
+
+        append_chunk(&mut wad, b"ROOM", &0u32.to_le_bytes());
+        append_chunk(&mut wad, b"CODE", &0u32.to_le_bytes());
+
+        // AUDO contains 0 audio items plus WinPack cross-chunk tail data (out-of-chunk TPAG, PNG, string)
+        wad.extend_from_slice(b"AUDO");
+        let audo_len_pos = wad.len();
+        wad.extend_from_slice(&0u32.to_le_bytes());
+        let audo_data_start = wad.len();
+        wad.extend_from_slice(&0u32.to_le_bytes()); // audio count = 0
+
+        let winpack_tpag_off = wad.len();
+        wad.extend_from_slice(&[
+            1, 0, // source_x
+            2, 0, // source_y
+            16, 0, // source_width
+            16, 0, // source_height
+            0, 0, // target_x
+            0, 0, // target_y
+            16, 0, // target_width
+            16, 0, // target_height
+            16, 0, // bounding_width
+            16, 0, // bounding_height
+            1, 0, // WinPack off-by-one texture_page_id (1 -> TXTR[0])
+        ]);
+
+        let png_off = wad.len();
+        let mut minimal_png = Vec::new();
+        minimal_png.extend_from_slice(b"\x89PNG\r\n\x1a\n");
+        minimal_png.extend_from_slice(&13u32.to_be_bytes());
+        minimal_png.extend_from_slice(b"IHDR");
+        minimal_png.extend_from_slice(&[0u8; 13 + 4]);
+        minimal_png.extend_from_slice(&0u32.to_be_bytes());
+        minimal_png.extend_from_slice(b"IEND");
+        minimal_png.extend_from_slice(&[0u8; 4]);
+        wad.extend_from_slice(&minimal_png);
+
+        let cross_str_off = wad.len();
+        wad.extend_from_slice(b"WinPackGame\0");
+
+        let audo_len = (wad.len() - audo_data_start) as u32;
+        write_u32_at(&mut wad, audo_len_pos, audo_len).unwrap();
+        let form_len = (wad.len() - 8) as u32;
+        write_u32_at(&mut wad, 4, form_len).unwrap();
+        write_u32_at(&mut wad, gen8_chunk_start + 100, cross_str_off as u32).unwrap();
+        write_u32_at(&mut wad, txtr_data_start + 12, png_off as u32).unwrap();
+        write_u32_at(&mut wad, font_data_start + 8 + 28, winpack_tpag_off as u32).unwrap();
+        write_u32_at(&mut wad, sprt_data_start + 8 + 60, winpack_tpag_off as u32).unwrap();
+        write_u32_at(&mut wad, bgnd_data_start + 8 + 16, winpack_tpag_off as u32).unwrap();
+
+        let parsed = GmsData::parse(&wad).expect("WinPack WAD must parse");
+        assert_eq!(parsed.display_name, "WinPackGame");
+        assert_eq!(parsed.in_chunk_tpag_count, 0);
+        assert_eq!(parsed.winpack_tpag_count, 1);
+        assert_eq!(parsed.tpags.len(), 1);
+        assert_eq!(parsed.tpags[0].texture_page_id, 0);
+        assert_eq!(parsed.fonts[0].tpag_idx, 0);
+        assert_eq!(parsed.sprites[0].tpag_indices, vec![Some(0)]);
+        assert_eq!(parsed.backgrounds[0].tpag_idx, Some(0));
+        assert_eq!(parsed.txtr[0].png, minimal_png);
+
+        // An unadjusted texture_page_id == 0 (becomes -1 after WinPack -1) must error
+        let mut bad = wad.clone();
+        bad[winpack_tpag_off + 20] = 0;
+        bad[winpack_tpag_off + 21] = 0;
+        assert!(GmsData::parse(&bad).is_err());
+
+        fn write_u16_le(buf: &mut [u8], pos: usize, val: u16) {
+            buf[pos..pos + 2].copy_from_slice(&val.to_le_bytes());
+        }
+    }
+
+    #[test]
+    fn merges_winpack_mutated_localization_into_standard_iff() {
+        let qol_path = Path::new("../build/verify_env/data.win");
+        let van_path =
+            Path::new("/var/home/afton/.local/share/Steam/steamapps/common/Undertale/data.win.vanilla.bak");
+        if !qol_path.is_file() || !van_path.is_file() {
+            return;
+        }
+        let van_bytes = std::fs::read(van_path).unwrap();
+        let qol_bytes = std::fs::read(qol_path).unwrap();
+        let van = GmsData::parse(&van_bytes).unwrap();
+        let chunks = parse_iff_chunks(&van_bytes).unwrap();
+
+        // Build a synthetic WinPack/TranslaTale localization clone from vanilla:
+        // relocate TXTR[0]'s PNG and FONT[0]'s TPAG (with +1 page offset) past AUDO.
+        let mut wp_loc = van_bytes.clone();
+        let wp_tpag_pos = wp_loc.len();
+        let orig_tp = &van.tpags[van.fonts[0].tpag_idx];
+        for v in [
+            orig_tp.source_x,
+            orig_tp.source_y,
+            orig_tp.source_width,
+            orig_tp.source_height,
+            orig_tp.target_x,
+            orig_tp.target_y,
+            orig_tp.target_width,
+            orig_tp.target_height,
+            orig_tp.bounding_width,
+            orig_tp.bounding_height,
+            (orig_tp.texture_page_id + 1) as u16,
+        ] {
+            wp_loc.extend_from_slice(&v.to_le_bytes());
+        }
+
+        let wp_png_pos = wp_loc.len();
+        wp_loc.extend_from_slice(&van.txtr[0].png);
+        // Extend AUDO chunk length and FORM total length so WinPack data sits at the tail of AUDO
+        let audo_span = *chunks.get(b"AUDO").unwrap();
+        let new_audo_len = (wp_loc.len() - audo_span.start) as u32;
+        write_u32_at(&mut wp_loc, audo_span.start - 4, new_audo_len).unwrap();
+        let form_len = (wp_loc.len() - 8) as u32;
+        write_u32_at(&mut wp_loc, 4, form_len).unwrap();
+
+        let txtr_span = *chunks.get(b"TXTR").unwrap();
+        let tx0_ptr = read_u32_at(&van_bytes, txtr_span.start + 4).unwrap() as usize;
+        write_u32_at(&mut wp_loc, tx0_ptr + 4, wp_png_pos as u32).unwrap();
+
+        let font_span = *chunks.get(b"FONT").unwrap();
+        let f0_ptr = read_u32_at(&van_bytes, font_span.start + 4).unwrap() as usize;
+        write_u32_at(&mut wp_loc, f0_ptr + 28, wp_tpag_pos as u32).unwrap();
+
+        let parsed_wp = GmsData::parse(&wp_loc).unwrap();
+        assert_eq!(parsed_wp.winpack_tpag_count, 1);
+
+        let mut logs = Vec::new();
+        let merged = merge_localization(&van_bytes, &qol_bytes, &wp_loc, &mut |m| {
+            logs.push(m.to_string());
+        })
+        .expect("WinPack merge must succeed");
+
+        assert!(
+            logs.iter().any(|l| l.contains("WinPack")),
+            "Expected WinPack normalization log, got {logs:?}"
+        );
+        verify_gms14_structure(&merged);
+        let parsed = GmsData::parse(&merged).unwrap();
+        assert_eq!(parsed.winpack_tpag_count, 0);
+        assert!(parsed.strings.len() <= 65_535);
     }
 }
