@@ -67,7 +67,7 @@ A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** t
 - Toggleable anytime under **OVERED → 60 FPS**.
 
 ### Optional Vanilla Bug Fixes
-- Fixes several vanilla v1.08 issues (vertical top-border clamping typo on `obj_uborder.y`, Windows gamepad Blue Soul jump release and directional polling conflicts, stuck held direction keys on focus loss, and right-walk first-frame animation delay).
+- Fixes several vanilla v1.08 issues (vertical top-border clamping typo on `obj_uborder.y`, Windows gamepad Blue Soul jump release and directional polling conflicts, stuck held direction keys on focus loss, right-walk first-frame animation delay, and handling hooked Steam screenshot requests in `obj_time` so `F12` / controller screenshot chords work without removing `steam_api.dll`, pending human testing).
 - Toggleable anytime under **OVERED → BUG FIXES**.
 
 ### Press-to-Map Controls Menu (Updated, Pending Human Testing)

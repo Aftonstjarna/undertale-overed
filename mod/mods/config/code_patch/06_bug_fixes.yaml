@@ -249,3 +249,24 @@ gml_Object_obj_mainchara_Step_0:
           if (moving != 1)
               image_index = 1;
       }
+
+gml_Object_obj_time_Draw_75:
+  - type: append
+    code: |-
+      if (global.osflavor <= 2 && steam_initialised())
+      {
+          if (steam_is_screenshot_requested())
+          {
+              if (!variable_global_exists("mod_steam_shot_idx"))
+              {
+                  global.mod_steam_shot_idx = 0;
+              }
+              var shot_file = "steam_shot_" + string(global.mod_steam_shot_idx) + ".png";
+              global.mod_steam_shot_idx = (global.mod_steam_shot_idx + 1) % 4;
+              screen_save(shot_file);
+              if (file_exists(shot_file))
+              {
+                  steam_send_screenshot(shot_file, max(1, window_get_width()), max(1, window_get_height()));
+              }
+          }
+      }
