@@ -29,6 +29,23 @@ global.mod_map_cooldown = 0;
 global.mod_sprint_enabled = 1;
 global.mod_fullscreen = 0;
 global.mod_title_overlay = 1;
+global.mod_display_mode = 1;
+global.mod_60fps = 1;
+global.mod_visible_armor = 1;
+global.mod_bug_fixes = 1;
+
+global.mod_60fps_active = 0;
+global.mod_60fps_sub = 0;
+global.mod_60fps_last_room = -1;
+global.mod_60fps_cam_px = 0;
+global.mod_60fps_cam_py = 0;
+global.mod_60fps_cam_lx = 0;
+global.mod_60fps_cam_ly = 0;
+global.mod_60fps_cam_has_prev = 0;
+global.mod_display_last_mode = -1;
+global.mod_display_wide_active = 0;
+global.mod_opt_cursor = 0;
+
 global.mod_quicksave_toast_timer = 0;
 global.mod_ach_cursor = 0;
 global.mod_ach_scroll = 0;
@@ -50,5 +67,9 @@ if (ossafe_file_exists("config.ini"))
     global.mod_sprint_enabled = (ini_read_real("Mod", "sprint_enabled", 1) != 0);
     global.mod_fullscreen = (ini_read_real("Mod", "fullscreen", 0) != 0);
     global.mod_title_overlay = (ini_read_real("Mod", "title_overlay", 1) != 0);
+    global.mod_display_mode = clamp(floor(ini_read_real("Mod", "display_mode", 1)), 0, 2);
+    global.mod_60fps = (ini_read_real("Mod", "fps_60", 1) != 0);
+    global.mod_visible_armor = (ini_read_real("Mod", "visible_armor", 1) != 0);
+    global.mod_bug_fixes = (ini_read_real("Mod", "bug_fixes", 1) != 0);
     ossafe_ini_close();
 }

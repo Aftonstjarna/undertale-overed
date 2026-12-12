@@ -359,7 +359,7 @@ gml_Object_obj_settingsmenu_Draw_0:
     code: |-
       var lang_y = 70;
       if (global.osflavor <= 2)
-          lang_y = 58;
+          lang_y = 54;
       draw_text(20, lang_y, scr_gettext("settings_language"));
       draw_text(92, lang_y, scr_gettext("settings_language_" + global.language));
   - type: findreplacetrim
@@ -406,29 +406,42 @@ gml_Object_obj_settingsmenu_Draw_0:
       }
       if (global.osflavor <= 2 && menu == 3)
       {
-          if (menu_engage == 1 || keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right))
+          if (menu_engage == 1 || keyboard_check_pressed(vk_right))
           {
-              global.mod_sprint_enabled = !global.mod_sprint_enabled;
+              global.mod_display_mode = (global.mod_display_mode + 1) % 3;
               mod_prompts_save();
+              mod_display_update();
+              snd_play(snd_select);
+          }
+          else if (keyboard_check_pressed(vk_left))
+          {
+              global.mod_display_mode = (global.mod_display_mode + 2) % 3;
+              mod_prompts_save();
+              mod_display_update();
               snd_play(snd_select);
           }
           menu_engage = 0;
       }
       if (global.osflavor <= 2 && menu == 4)
       {
-          if (menu_engage == 1 || keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right))
+          if (menu_engage == 1 || keyboard_check_pressed(vk_right))
           {
-              mod_set_fullscreen(!global.mod_fullscreen);
+              global.screen_border_id = (global.screen_border_id + 1) % 11;
+              global.screen_border_state = 0;
+              global.screen_border_dynamic_fade_id = 0;
+              global.screen_border_dynamic_fade_level = 0;
+              mod_prompts_save();
+              mod_display_update();
               snd_play(snd_select);
           }
-          menu_engage = 0;
-      }
-      if (global.osflavor <= 2 && menu == 5)
-      {
-          if (menu_engage == 1 || keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right))
+          else if (keyboard_check_pressed(vk_left))
           {
-              global.mod_title_overlay = !global.mod_title_overlay;
+              global.screen_border_id = (global.screen_border_id + 10) % 11;
+              global.screen_border_state = 0;
+              global.screen_border_dynamic_fade_id = 0;
+              global.screen_border_dynamic_fade_level = 0;
               mod_prompts_save();
+              mod_display_update();
               snd_play(snd_select);
           }
           menu_engage = 0;
@@ -451,40 +464,31 @@ gml_Object_obj_settingsmenu_Draw_0:
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 76, "PROMPTS");
-          draw_text(114, 76, "< " + mod_prompts_style_name(global.mod_prompt_override) + " >");
+          draw_text(20, 70, "PROMPTS");
+          draw_text(114, 70, "< " + mod_prompts_style_name(global.mod_prompt_override) + " >");
           draw_set_color(c_ltgray);
-          scr_drawtext_icons(28, 92, "\*Z Confirm  \*X Cancel  \*C Menu");
+          scr_drawtext_icons(28, 85, "\*Z Confirm  \*X Cancel  \*C Menu");
 
           if (menu != 3)
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 110, "SPRINT");
-          if (global.mod_sprint_enabled)
-              draw_text(114, 110, "< ON >");
-          else
-              draw_text(114, 110, "< OFF >");
+          draw_text(20, 102, "DISPLAY");
+          draw_text(114, 102, "< " + mod_display_mode_name(global.mod_display_mode) + " >");
 
           if (menu != 4)
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 128, "FULLSCREEN");
-          if (global.mod_fullscreen)
-              draw_text(114, 128, "< ON >");
-          else
-              draw_text(114, 128, "< OFF >");
+          draw_text(20, 118, "BORDER");
+          draw_text(114, 118, "< " + mod_border_name(global.screen_border_id) + " >");
 
           if (menu != 5)
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 146, "TITLE HUD");
-          if (global.mod_title_overlay)
-              draw_text(114, 146, "< ON >");
-          else
-              draw_text(114, 146, "< OFF >");
+          draw_text(20, 134, "QOL OPTIONS");
+          draw_text(114, 134, "OPEN >");
 
           if (has_pad)
           {
@@ -492,7 +496,7 @@ gml_Object_obj_settingsmenu_Draw_0:
                   draw_set_color(c_white);
               else
                   draw_set_color(c_yellow);
-              draw_text(20, 164, scr_gettext("settings_joyconfig"));
+              draw_text(20, 150, scr_gettext("settings_joyconfig"));
           }
       }
   - type: findreplace

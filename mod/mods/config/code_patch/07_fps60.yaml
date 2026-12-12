@@ -1,0 +1,38 @@
+gml_Object_obj_time_Step_1:
+  - type: findreplacetrim
+    find: |-
+      if (!paused)
+          time += 1;
+    code: |-
+      mod_60fps_begin_step();
+      if (!paused && (!variable_global_exists("mod_60fps_sub") || !global.mod_60fps_sub))
+          time += 1;
+  - type: findreplacetrim
+    find: |-
+      spec_rtimer += 1;
+
+      if (spec_rtimer >= 6)
+          debug_r = 0;
+
+      if (keyboard_check(vk_escape))
+      {
+          quit += 1;
+    code: |-
+      if (!variable_global_exists("mod_60fps_sub") || !global.mod_60fps_sub)
+      {
+          spec_rtimer += 1;
+          if (spec_rtimer >= 6)
+              debug_r = 0;
+      }
+      if (keyboard_check(vk_escape))
+      {
+          if (!variable_global_exists("mod_60fps_sub") || !global.mod_60fps_sub)
+              quit += 1;
+
+gml_Object_obj_battlecontroller_Draw_0:
+  - type: findreplace
+    find: |-
+      global.turntimer -= 1;
+    code: |-
+      if (!variable_global_exists("mod_60fps_sub") || !global.mod_60fps_sub)
+          global.turntimer -= 1;

@@ -1,0 +1,116 @@
+gml_Object_obj_time_Create_0:
+  - type: findreplace
+    find: |-
+      if (global.osflavor >= 3)
+    code: |-
+      if (global.osflavor >= 3 || global.osflavor <= 2)
+
+gml_Object_obj_time_Step_1:
+  - type: findreplacetrim
+    find: |-
+      if (sb_i >= 0)
+          global.screen_border_id = sb_i;
+    code: |-
+      if (sb_i >= 0)
+          global.screen_border_id = sb_i;
+      else if (global.osflavor <= 2)
+          global.screen_border_id = 3;
+  - type: findreplace
+    find: |-
+      scr_enable_screen_border(global.osflavor >= 4);
+    code: |-
+      if (global.osflavor >= 4)
+      {
+          scr_enable_screen_border(true);
+      }
+      else
+      {
+          mod_display_update();
+      }
+  - type: findreplace
+    find: |-
+      mod_prompts_update();
+    code: |-
+      mod_display_update();
+      mod_prompts_update();
+
+gml_Object_obj_time_Draw_76:
+  - type: prepend
+    code: |-
+      mod_60fps_pre_draw();
+      if (global.osflavor <= 2)
+      {
+          display_set_gui_size(max(640, window_get_width()), max(480, window_get_height()));
+      }
+
+gml_Object_obj_time_Draw_77:
+  - type: findreplacetrim
+    find: |-
+      else
+      {
+          global.window_xofs = 0;
+          global.window_yofs = 0;
+      }
+    code: |-
+      else
+      {
+          var ww = max(1, window_get_width());
+          var wh = max(1, window_get_height());
+          var sw = 640;
+          var sh = 480;
+          if (surface_exists(application_surface))
+          {
+              sw = max(1, surface_get_width(application_surface));
+              sh = max(1, surface_get_height(application_surface));
+          }
+          draw_clear(c_black);
+          texture_set_interpolation(false);
+          if (global.screen_border_active && global.screen_border_id != 0 && (!variable_global_exists("mod_display_wide_active") || !global.mod_display_wide_active) && (ww / wh) > 1.45)
+          {
+              var bsc = min(ww / 960, wh / 540);
+              var bw = 960 * bsc;
+              var bh = 540 * bsc;
+              var bx = floor((ww - bw) / 2);
+              var by = floor((wh - bh) / 2);
+              if (global.screen_border_alpha > 0)
+              {
+                  mod_draw_screen_border(global.screen_border_id, bx, by, bw, bh, global.screen_border_alpha, true);
+              }
+              var gsc = min((640 * bsc) / sw, (480 * bsc) / sh);
+              var gxx = floor(bx + (160 * bsc) + (((640 * bsc) - (sw * gsc)) / 2));
+              var gyy = floor(by + (30 * bsc) + (((480 * bsc) - (sh * gsc)) / 2));
+              global.window_scale = gsc;
+              global.window_xofs = gxx;
+              global.window_yofs = gyy;
+              draw_enable_alphablend(0);
+              if (surface_exists(application_surface))
+                  draw_surface_ext(application_surface, gxx, gyy, gsc, gsc, 0, c_white, 1);
+              draw_enable_alphablend(1);
+          }
+          else
+          {
+              var sc = min(ww / sw, wh / sh);
+              var xx = floor((ww - (sw * sc)) / 2);
+              var yy = floor((wh - (sh * sc)) / 2);
+              global.window_scale = sc;
+              global.window_xofs = xx;
+              global.window_yofs = yy;
+              draw_enable_alphablend(0);
+              if (surface_exists(application_surface))
+                  draw_surface_ext(application_surface, xx, yy, sc, sc, 0, c_white, 1);
+              draw_enable_alphablend(1);
+          }
+      }
+
+gml_Object_obj_mainchara_Step_2:
+  - type: findreplacetrim
+    find: |-
+      view_xview[0] = round((x - (view_wview[0] / 2)) + 10);
+      view_yview[0] = round((y - (view_hview[0] / 2)) + 10);
+    code: |-
+      view_xview[0] = round((x - (view_wview[0] / 2)) + 10);
+      view_yview[0] = round((y - (view_hview[0] / 2)) + 10);
+      if (variable_global_exists("mod_display_wide_active") && global.mod_display_wide_active != 0 && room_width >= view_wview[0])
+      {
+          view_xview[0] = clamp(view_xview[0], 0, max(0, room_width - view_wview[0]));
+      }

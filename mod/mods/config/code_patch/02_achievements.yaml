@@ -41,6 +41,7 @@ gml_Object_obj_settingsmenu_Create_0:
     code: |-
       mod_ach_open = 0;
       mod_ctrl_open = 0;
+      mod_opt_open = 0;
 
 gml_Object_obj_settingsmenu_Draw_0:
   - type: findreplacetrim
@@ -50,6 +51,15 @@ gml_Object_obj_settingsmenu_Draw_0:
       if (fun == 1 && harp == 0)
     code: |-
       buffer -= 1;
+      if (mod_opt_open == 1)
+      {
+          if (mod_options_draw_menu(0, 0))
+          {
+              mod_opt_open = 0;
+              buffer = 4;
+          }
+          exit;
+      }
       if (mod_ach_open == 1)
       {
           if (mod_achievements_draw_menu(0, 0))
@@ -93,7 +103,7 @@ gml_Object_obj_settingsmenu_Draw_0:
           else
               draw_set_color(c_yellow);
 
-          draw_text(20, 164, scr_gettext("settings_joyconfig"));
+          draw_text(20, 150, scr_gettext("settings_joyconfig"));
       }
     code: |-
       if (menu != 6)
@@ -109,15 +119,15 @@ gml_Object_obj_settingsmenu_Draw_0:
                   unl_cnt += 1;
           }
       }
-      draw_text(20, 164, "TROPHIES");
-      draw_text(114, 164, string(unl_cnt) + " / 30");
+      draw_text(20, 150, "TROPHIES");
+      draw_text(114, 150, string(unl_cnt) + " / 30");
 
       if (menu != 7)
           draw_set_color(c_white);
       else
           draw_set_color(c_yellow);
-      draw_text(20, 182, "CONTROLS");
-      draw_text(114, 182, "PRESS TO MAP");
+      draw_text(20, 166, "CONTROLS");
+      draw_text(114, 166, "PRESS TO MAP");
 
       if (has_pad)
       {
@@ -125,12 +135,19 @@ gml_Object_obj_settingsmenu_Draw_0:
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 200, scr_gettext("settings_joyconfig"));
+          draw_text(20, 182, scr_gettext("settings_joyconfig"));
       }
   - type: findreplace
     find: |-
       if (global.osflavor <= 2 && menu == 6 && menu_engage == 1)
     code: |-
+      if (global.osflavor <= 2 && menu == 5 && menu_engage == 1)
+      {
+          mod_opt_open = 1;
+          menu_engage = 0;
+          global.mod_opt_cursor = 0;
+          control_clear(0);
+      }
       if (global.osflavor <= 2 && menu == 6 && menu_engage == 1)
       {
           mod_ach_open = 1;

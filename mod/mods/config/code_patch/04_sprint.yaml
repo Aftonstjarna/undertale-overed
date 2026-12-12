@@ -17,7 +17,7 @@ gml_Object_obj_mainchara_Step_0:
       {
           if (!variable_instance_exists(id, "frisk_xrun_acc"))
               frisk_xrun_acc = 0;
-          var rq_ar = frisk_xrun_acc / max(1, room_speed * 0.5);
+          var rq_ar = frisk_xrun_acc / 15;
           if (rq_ar > 1)
               rq_ar = 1;
           rq_ar = rq_ar * rq_ar * (3 - (2 * rq_ar));
@@ -172,6 +172,7 @@ gml_Object_obj_mainchara_Draw_0:
       if (inwater == 0)
       {
           draw_sprite_ext(draw_spr, draw_idx, x + draw_xo, y + draw_yo, draw_xs, 1, image_angle, draw_col, image_alpha);
+          mod_draw_armor(x, y + draw_yo, 0, draw_col, image_alpha, draw_idx, is_run_spr);
       }
       if (inwater == 1)
       {
@@ -179,10 +180,11 @@ gml_Object_obj_mainchara_Draw_0:
           if (room == room_water_waterfall3)
               part_col = c_black;
           draw_sprite_part_ext(draw_spr, draw_idx, 0, 0, sprite_width, sprite_height - 5, x + draw_xo, y + 5 + draw_yo, draw_xs, 1, part_col, image_alpha);
+          mod_draw_armor(x, y + draw_yo, 1, draw_col, image_alpha, draw_idx, is_run_spr);
           var splash_step = (obj_mainchara.image_index == 1 || obj_mainchara.image_index == 3);
           if (is_run_spr)
               splash_step = (draw_idx == 1 || draw_idx == 3 || draw_idx == 5 || draw_idx == 7) && (frisk_xrun_timer < 1);
-          if (splash_step)
+          if (splash_step && (!variable_global_exists("mod_60fps_sub") || !global.mod_60fps_sub))
           {
               snd_play(snd_splash);
               mp = 0;

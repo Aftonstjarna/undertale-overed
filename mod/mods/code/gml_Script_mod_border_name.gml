@@ -1,0 +1,12 @@
+var bid = argument0;
+if (bid == 1) return "SIMPLE";
+if (bid == 2) return "SEPIA";
+if (bid == 3) return "DYNAMIC";
+if (bid == 4) return "RUINS";
+if (bid == 5) return "SNOWDIN";
+if (bid == 6) return "WATERFALL";
+if (bid == 7) return "HOTLAND";
+if (bid == 8) return "CASTLE";
+if (bid == 9) return "TRUE LAB";
+if (bid == 10) return "RAD";
+return "NONE";

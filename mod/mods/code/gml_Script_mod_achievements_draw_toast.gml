@@ -85,11 +85,14 @@ if (global.ach_toast_active >= 0)
     }
     draw_text_transformed(tx, by1 + round(17 * sc), title, sc, sc, 0);
 
-    global.ach_toast_timer += 1;
-    if (global.ach_toast_timer >= 150)
+    if (!variable_global_exists("mod_60fps_sub") || !global.mod_60fps_sub)
     {
-        global.ach_toast_active = -1;
-        global.ach_toast_timer = 0;
+        global.ach_toast_timer += 1;
+        if (global.ach_toast_timer >= 150)
+        {
+            global.ach_toast_active = -1;
+            global.ach_toast_timer = 0;
+        }
     }
 }
 

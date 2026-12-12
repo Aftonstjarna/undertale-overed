@@ -13,4 +13,10 @@ ini_write_real("Mod", "gp_quicksave", global.mod_gp_quicksave);
 ini_write_real("Mod", "sprint_enabled", global.mod_sprint_enabled);
 ini_write_real("Mod", "fullscreen", global.mod_fullscreen);
 ini_write_real("Mod", "title_overlay", global.mod_title_overlay);
+ini_write_real("Mod", "display_mode", global.mod_display_mode);
+ini_write_real("Mod", "fps_60", global.mod_60fps);
+ini_write_real("Mod", "visible_armor", global.mod_visible_armor);
+ini_write_real("Mod", "bug_fixes", global.mod_bug_fixes);
+if (variable_global_exists("screen_border_id"))
+    ini_write_real("General", "sb", global.screen_border_id);
 ossafe_ini_close();
