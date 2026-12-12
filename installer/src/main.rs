@@ -18,8 +18,10 @@ use crate::assets::{
 };
 use crate::patch::{
     generate_bsdiff_patch, inspect_install_state, install_direct_patch, install_gmloader_overlay,
-    install_sdl3_proxy, uninstall_mod, LINUX_DLL_OVERRIDE_LAUNCH_OPT,
+    install_sdl3_proxy, uninstall_mod,
 };
+#[cfg(target_os = "linux")]
+use crate::patch::LINUX_DLL_OVERRIDE_LAUNCH_OPT;
 use crate::steam::{detect_save_dir, detect_undertale_installs, infer_steam_root, BuildKind};
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

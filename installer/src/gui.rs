@@ -1756,7 +1756,11 @@ fn ensure_linux_wayland_desktop_icon(
     data_local_dir: &std::path::Path,
     exe_path: Option<&std::path::Path>,
 ) -> std::io::Result<bool> {
-    let icon_dir = data_local_dir.join("icons/hicolor/256x256/apps");
+    let icon_dir = data_local_dir
+        .join("icons")
+        .join("hicolor")
+        .join("256x256")
+        .join("apps");
     let apps_dir = data_local_dir.join("applications");
     let icon_path = icon_dir.join("undertale-overed.png");
     let desktop_path = apps_dir.join("undertale-overed-installer.desktop");
@@ -1893,8 +1897,17 @@ mod tests {
         let first = ensure_linux_wayland_desktop_icon(tmp.path(), Some(&fake_exe)).unwrap();
         assert!(first);
 
-        let icon_path = tmp.path().join("icons/hicolor/256x256/apps/undertale-overed.png");
-        let desktop_path = tmp.path().join("applications/undertale-overed-installer.desktop");
+        let icon_path = tmp
+            .path()
+            .join("icons")
+            .join("hicolor")
+            .join("256x256")
+            .join("apps")
+            .join("undertale-overed.png");
+        let desktop_path = tmp
+            .path()
+            .join("applications")
+            .join("undertale-overed-installer.desktop");
         assert_eq!(std::fs::read(&icon_path).unwrap(), ICON_PNG_256);
 
         let desktop_txt = std::fs::read_to_string(&desktop_path).unwrap();

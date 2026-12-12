@@ -21,6 +21,7 @@ pub const SDL3_PROXY_LICENSE_NAME: &str = "InputFusion-LICENSE.txt";
 pub const SDL3_PROXY_META_NAME: &str = "undertale-overed-sdl3-proxy.json";
 const LEGACY_SDL3_PROXY_INI_SHA256: &str =
     "94911ec53dfaebec11a762bbddf5a26a342540130e50db0d21e1118727a1a7e0";
+#[cfg(target_os = "linux")]
 pub const LINUX_DLL_OVERRIDE_LAUNCH_OPT: &str = "WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -637,7 +638,7 @@ pub fn uninstall_mod(
         fs::copy(&backup, &tmp_restore)
             .with_context(|| format!("Failed copying backup from {}", backup.display()))?;
         {
-            let f = File::open(&tmp_restore)?;
+            let f = fs::OpenOptions::new().write(true).open(&tmp_restore)?;
             f.sync_all()?;
         }
 
