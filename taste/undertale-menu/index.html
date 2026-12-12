@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Undertale Menu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+  :root {
+    --canvas: #141414;
+    --canvas-ink: #8a8a8a;
+    --canvas-ink-strong: #ededed;
+    --canvas-panel: rgba(28, 28, 28, .92);
+    --canvas-line: rgba(255, 255, 255, .1);
+  }
+  :root {
+    --taste-ground: #000000;
+    --taste-ink: #ffffff;
+    --taste-ink-soft: #808080;
+    --taste-accent: #ffff00;
+    --taste-cursor: #ff0000;
+    --taste-ok: #22b14c;
+    --taste-stone: #612c61;
+    --taste-stone-mid: #491e49;
+    --taste-stone-dark: #301630;
+    --taste-glow-1: #c8c2e2;
+    --taste-glow-2: #5f5e77;
+    --taste-glow-3: #3a3948;
+    --taste-line: #ffffff;
+    --taste-pixel: 'Pixelify Sans', monospace;
+    --taste-micro: 'Silkscreen', monospace;
+    --taste-radius: 0px;
+    --taste-step: 0ms;
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · UNDERTALE MENU
+Source:   Undertale v1.08 save/title menu screenshot (810x640 window, 800x600 game frame = 1.25x native 640x480) · 2026-12-12
+          Note: source.png is the reference: not committed, remove it before sharing
+Feels:    stark arcade void with unsmoothed pixel type, hard-edged purple ruins, and electric yellow focus
+Rules:    - Pure #000000 void ground; #ffffff primary ink; #ffff00 selected ink; #808080 micro-footer only
+          - Crisp pixel sans at 22/28 for choices and metadata, 16/22 for body, and 11/14 uppercase micro-tags
+          - Menu column spans ~56% of frame width, centered; row spacing is ~1.9x cap height
+          - Zero corner radius (0px), 2px-4px solid #ffffff panel borders, and flat 3-band concentric lighting
+          - Zero blurs, zero smooth gradients, and instant 0ms state switches with a #ff0000 pixel heart cursor
+Swaps:    Determination Mono / 8bitoperator JVE -> Pixelify Sans (400, 700) & Silkscreen (400, 700), OFL pixel faces
+Avoid:    rounded corners, smooth shadows, blurry anti-aliased fonts, grey surfaces on dialogs, slow eases
+-->
+
+<template id="source" data-name="Source · save menu capture (810×640)" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 400 14px/20px var(--taste-pixel); }
+    .wrap { padding: 24px; }
+    img { display: block; width: 100%; height: auto; border: 2px solid #2a2a32; image-rendering: pixelated; }
+    .cap { margin-top: 12px; color: var(--taste-ink-soft); font: 400 11px/14px var(--taste-micro); letter-spacing: 0.06em; }
+  </style>
+  <div class="wrap">
+    <img src="source.png" alt="Captured save menu reference screenshot">
+    <div class="cap">CAPTURED WINDOW 810X640 · GAME VIEWPORT 800X600 (1.25X NATIVE 640X480)</div>
+  </div>
+</template>
+
+<template id="palette" data-name="Palette · void black, stepped light, pixel ink" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 400 15px/20px var(--taste-pixel); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 96px; border: 2px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 14px; margin-top: 22px; }
+    .swatch { display: block; width: 18px; height: 18px; margin-bottom: 6px; border: 1px solid #555; }
+    .hex { font: 700 12px/15px var(--taste-micro); letter-spacing: 0.04em; color: var(--taste-ink); }
+    .role { font: 400 13px/17px var(--taste-pixel); color: var(--taste-ink-soft); margin-top: 2px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:880;background:#000000" title="#000000"></div>
+      <div style="flex:25;background:#c8c2e2" title="#c8c2e2"></div>
+      <div style="flex:20;background:#5f5e77" title="#5f5e77"></div>
+      <div style="flex:20;background:#3a3948" title="#3a3948"></div>
+      <div style="flex:15;background:#612c61" title="#612c61"></div>
+      <div style="flex:12;background:#22b14c" title="#22b14c"></div>
+      <div style="flex:10;background:#ffffff" title="#ffffff"></div>
+      <div style="flex:10;background:#808080" title="#808080"></div>
+      <div style="flex:8;background:#ffff00" title="#ffff00"></div>
+    </div>
+    <div class="keys">
+      <div><i class="swatch" style="background:#000000"></i><div class="hex">#000000</div><div class="role">void ground · 88%</div></div>
+      <div><i class="swatch" style="background:#ffffff"></i><div class="hex">#FFFFFF</div><div class="role">primary ink &amp; borders</div></div>
+      <div><i class="swatch" style="background:#ffff00"></i><div class="hex">#FFFF00</div><div class="role">active choice &amp; highlight</div></div>
+      <div><i class="swatch" style="background:#808080"></i><div class="hex">#808080</div><div class="role">muted version footer</div></div>
+      <div><i class="swatch" style="background:#c8c2e2"></i><div class="hex">#C8C2E2</div><div class="role">spotlight inner step</div></div>
+      <div><i class="swatch" style="background:#5f5e77"></i><div class="hex">#5F5E77</div><div class="role">spotlight mid step</div></div>
+      <div><i class="swatch" style="background:#3a3948"></i><div class="hex">#3A3948</div><div class="role">spotlight outer step</div></div>
+      <div><i class="swatch" style="background:#612c61"></i><div class="hex">#612C61</div><div class="role">arch stone highlight</div></div>
+      <div><i class="swatch" style="background:#301630"></i><div class="hex">#301630</div><div class="role">arch stone shadow</div></div>
+      <div><i class="swatch" style="background:#22b14c"></i><div class="hex">#22B14C</div><div class="role">moss patch &amp; ready mark</div></div>
+      <div><i class="swatch" style="background:#fff200"></i><div class="hex">#FFF200</div><div class="role">stage emblem petal</div></div>
+      <div><i class="swatch" style="background:#ff0000"></i><div class="hex">#FF0000</div><div class="role">heart cursor &amp; warning</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Pixelify Sans and Silkscreen" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-pixel); }
+    .card { padding: 28px; display: grid; gap: 22px; }
+    .spec { border: 2px solid var(--taste-line); padding: 20px; display: grid; grid-template-columns: auto 1fr; gap: 10px 24px; align-items: end; }
+    .aa { font-size: 68px; line-height: 0.9; font-weight: 700; color: var(--taste-accent); }
+    .aa-micro { font-family: var(--taste-micro); font-size: 54px; line-height: 0.95; font-weight: 700; color: var(--taste-ink); }
+    .glyphs { font-size: 15px; line-height: 22px; color: var(--taste-ink); word-break: break-word; }
+    .glyphs-micro { font-family: var(--taste-micro); font-size: 11px; line-height: 17px; color: var(--taste-ink-soft); word-break: break-word; }
+    .rows { grid-column: 1 / -1; border-top: 2px solid #2d2d2d; padding-top: 12px; display: grid; gap: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 20px; }
+    .row span { font-size: 12px; color: var(--taste-ink-soft); font-family: var(--taste-micro); white-space: nowrap; }
+    .note { font-size: 14px; line-height: 20px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="spec">
+      <div class="aa">Aa</div>
+      <div class="glyphs">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>abcdefghijklmnopqrstuvwxyz 0123456789</div>
+      <div class="rows">
+        <div class="row" style="font-weight:700">Proceed to Cavern <span>Pixelify Sans · 700 · choices</span></div>
+        <div class="row" style="font-weight:400">Vessel · CH 1 · 04:12 <span>Pixelify Sans · 400 · metadata</span></div>
+      </div>
+    </div>
+    <div class="spec">
+      <div class="aa-micro">V1</div>
+      <div class="glyphs-micro">ABCDEFGHIJKLMNOPQRSTUVWXYZ<br>0123456789 . : / - ( )</div>
+      <div class="rows">
+        <div class="row" style="font-family:var(--taste-micro);font-size:12px;letter-spacing:0.08em;color:var(--taste-ink-soft)">BUILD 0.1.0 · PROTON <span>Silkscreen · 400 · footer</span></div>
+      </div>
+    </div>
+    <div class="note">Swap: Determination Mono / 8bitoperator JVE → Pixelify Sans + Silkscreen (open-license pixel faces).</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · menu choice to micro footer" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-pixel); }
+    .wrap { padding: 28px; display: grid; gap: 0; }
+    .row { display: grid; grid-template-columns: 1fr 240px; gap: 20px; align-items: baseline; padding: 16px 0; border-top: 2px solid #262626; }
+    .row:first-child { border-top: 0; padding-top: 4px; }
+    .row:last-child { padding-bottom: 4px; }
+    .meta { font: 400 11px/16px var(--taste-micro); color: var(--taste-ink-soft); text-align: right; }
+  </style>
+  <div class="wrap">
+    <div class="row">
+      <span style="font:700 22px/28px var(--taste-pixel);color:var(--taste-accent)">Begin Patching</span>
+      <span class="meta">choice · 700 · 22/28 · 0</span>
+    </div>
+    <div class="row">
+      <span style="font:400 22px/28px var(--taste-pixel);color:var(--taste-ink)">Lantern Gate — Overlook</span>
+      <span class="meta">metadata · 400 · 22/28 · 0</span>
+    </div>
+    <div class="row">
+      <span style="font:400 16px/22px var(--taste-pixel);color:var(--taste-ink)">* Verified vanilla backup written safely.</span>
+      <span class="meta">dialog · 400 · 16/22 · 0</span>
+    </div>
+    <div class="row">
+      <span style="font:400 11px/14px var(--taste-micro);letter-spacing:0.08em;color:var(--taste-ink-soft)">BUILD 0.1.0 (C) STUDIO SAMPLE</span>
+      <span class="meta">footer · 400 · 11/14 · .08em</span>
+    </div>
+  </div>
+</template>
+
+<template id="signature" data-name="Signature · stepped spotlight stage and pixel arch" data-w="760">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-pixel); }
+    .stage { padding: 24px 32px 20px; display: grid; justify-items: center; }
+    .arch { width: 224px; height: 92px; image-rendering: pixelated; }
+    .col { width: 56%; min-width: 340px; margin-top: 28px; display: grid; gap: 14px; }
+    .stats { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; font-size: 22px; line-height: 28px; }
+    .stats span:nth-child(2) { text-align: center; }
+    .stats span:nth-child(3) { text-align: right; }
+    .loc { font-size: 22px; line-height: 28px; }
+    .actions { margin-top: 18px; display: flex; justify-content: space-between; padding: 0 18px; font-size: 22px; line-height: 28px; }
+    .opt { margin-top: 10px; text-align: center; font-size: 22px; line-height: 28px; }
+    .selected { color: var(--taste-accent); font-weight: 700; }
+    .spotlight { margin-top: 34px; width: 320px; height: 96px; image-rendering: pixelated; }
+    .foot { margin-top: 22px; font: 400 11px/14px var(--taste-micro); letter-spacing: 0.08em; color: var(--taste-ink-soft); }
+  </style>
+  <div class="stage">
+    <svg class="arch" viewBox="0 0 112 46" shape-rendering="crispEdges" aria-label="Pixel violet stone arch">
+      <rect x="6" y="18" width="12" height="24" fill="#301630"/>
+      <rect x="8" y="18" width="8" height="24" fill="#491e49"/>
+      <rect x="4" y="14" width="16" height="4" fill="#612c61"/>
+      <rect x="2" y="42" width="20" height="4" fill="#612c61"/>
+      <rect x="94" y="18" width="12" height="24" fill="#301630"/>
+      <rect x="96" y="18" width="8" height="24" fill="#491e49"/>
+      <rect x="92" y="14" width="16" height="4" fill="#612c61"/>
+      <rect x="90" y="42" width="20" height="4" fill="#612c61"/>
+      <rect x="26" y="0" width="20" height="42" fill="#491e49"/>
+      <rect x="30" y="0" width="4" height="40" fill="#612c61"/>
+      <rect x="38" y="0" width="4" height="40" fill="#612c61"/>
+      <rect x="24" y="40" width="24" height="6" fill="#612c61"/>
+      <rect x="66" y="0" width="20" height="42" fill="#491e49"/>
+      <rect x="70" y="0" width="4" height="40" fill="#612c61"/>
+      <rect x="78" y="0" width="4" height="40" fill="#612c61"/>
+      <rect x="64" y="40" width="24" height="6" fill="#612c61"/>
+      <rect x="46" y="42" width="20" height="4" fill="#301630"/>
+      <rect x="48" y="40" width="16" height="2" fill="#612c61"/>
+    </svg>
+
+    <div class="col">
+      <div class="stats"><span>Vessel</span><span>CH 1</span><span>04:12</span></div>
+      <div class="loc">Caverns — Lantern Gate</div>
+      <div class="actions"><span class="selected">Proceed</span><span>Restore</span></div>
+      <div class="opt">Options</div>
+    </div>
+
+    <svg class="spotlight" viewBox="0 0 160 48" shape-rendering="crispEdges" aria-label="Three-band stepped oval spotlight with pixel sprout">
+      <ellipse cx="80" cy="30" rx="76" ry="17" fill="#3a3948"/>
+      <ellipse cx="80" cy="30" rx="56" ry="15" fill="#5f5e77"/>
+      <ellipse cx="80" cy="30" rx="36" ry="13" fill="#c8c2e2"/>
+      <ellipse cx="80" cy="28" rx="20" ry="7" fill="#22b14c"/>
+      <rect x="79" y="16" width="2" height="12" fill="#22b14c"/>
+      <rect x="75" y="10" width="10" height="6" fill="#fff200"/>
+      <rect x="77" y="8" width="6" height="2" fill="#fff200"/>
+      <rect x="77" y="12" width="6" height="2" fill="#ffffff"/>
+    </svg>
+
+    <div class="foot">BUILD 0.1.0 (C) ORIGINAL STAGE STUDY</div>
+  </div>
+</template>
+
+<template id="menu-choice" data-name="Menu Choice · rest, selected, press and focus" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-pixel); }
+    .wrap { padding: 28px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 14px; align-items: center; }
+    .lbl { font: 400 11px/14px var(--taste-micro); color: var(--taste-ink-soft); padding-left: 34px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px; padding: 6px 8px;
+      background: transparent; border: 2px solid transparent; border-radius: var(--taste-radius);
+      color: var(--taste-ink); font: 400 20px/24px var(--taste-pixel); cursor: pointer;
+    }
+    .btn .heart { width: 14px; height: 14px; opacity: 0; }
+    .btn:hover, .btn.is-selected { color: var(--taste-accent); font-weight: 700; }
+    .btn:hover .heart, .btn.is-selected .heart { opacity: 1; }
+    .btn:active, .btn.is-press { transform: translateY(2px); }
+    .btn:focus-visible, .btn.is-focus { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+  </style>
+  <div class="wrap">
+    <span class="lbl">REST</span><span class="lbl">SELECTED</span><span class="lbl">PRESS</span><span class="lbl">FOCUS</span>
+    <button class="btn" type="button">
+      <svg class="heart" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h2v1h2V1h2v3H6v1H5v1H3V5H2V4H1z" fill="#ff0000"/></svg>
+      Proceed
+    </button>
+    <button class="btn is-selected" type="button">
+      <svg class="heart" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h2v1h2V1h2v3H6v1H5v1H3V5H2V4H1z" fill="#ff0000"/></svg>
+      Proceed
+    </button>
+    <button class="btn is-selected is-press" type="button">
+      <svg class="heart" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h2v1h2V1h2v3H6v1H5v1H3V5H2V4H1z" fill="#ff0000"/></svg>
+      Proceed
+    </button>
+    <button class="btn is-selected is-focus" type="button">
+      <svg class="heart" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h2v1h2V1h2v3H6v1H5v1H3V5H2V4H1z" fill="#ff0000"/></svg>
+      Proceed
+    </button>
+  </div>
+</template>
+
+<template id="dialog-box" data-name="Dialog Box · 4px white frame and status marks" data-w="580">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-pixel); }
+    .wrap { padding: 28px; display: grid; gap: 18px; }
+    .box { border: 4px solid var(--taste-line); background: var(--taste-ground); padding: 18px 20px; border-radius: var(--taste-radius); }
+    .line { font-size: 18px; line-height: 26px; }
+    .line strong { color: var(--taste-accent); }
+    .statuses { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; font: 400 11px/14px var(--taste-micro); }
+    .tag { display: inline-flex; align-items: center; gap: 8px; border: 2px solid currentColor; padding: 6px 10px; }
+    .sq { width: 8px; height: 8px; background: currentColor; }
+  </style>
+  <div class="wrap">
+    <div class="box">
+      <div class="line">* Backup verified. Ready to apply <strong>365 KB</strong> delta patch cleanly.</div>
+      <div class="statuses">
+        <span class="tag" style="color:var(--taste-ok)"><i class="sq"></i>READY</span>
+        <span class="tag" style="color:var(--taste-accent)"><i class="sq"></i>PATCHED</span>
+        <span class="tag" style="color:var(--taste-cursor)"><i class="sq"></i>WRONG DEPOT</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="stage-marks" data-name="Marks · stepped spotlight rings and violet stone" data-w="560">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-pixel); }
+    .wrap { padding: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .panel { border: 2px solid #2c2c34; padding: 18px; display: grid; gap: 12px; justify-items: center; }
+    .cap { font: 400 11px/14px var(--taste-micro); color: var(--taste-ink-soft); }
+    svg { image-rendering: pixelated; }
+  </style>
+  <div class="wrap">
+    <div class="panel">
+      <svg width="200" height="96" viewBox="0 0 100 48" shape-rendering="crispEdges" aria-label="Stepped three-band light ellipse">
+        <ellipse cx="50" cy="24" rx="48" ry="20" fill="#3a3948"/>
+        <ellipse cx="50" cy="24" rx="34" ry="15" fill="#5f5e77"/>
+        <ellipse cx="50" cy="24" rx="20" ry="10" fill="#c8c2e2"/>
+      </svg>
+      <div class="cap">3-BAND HARD ELLIPSE LIGHT</div>
+    </div>
+    <div class="panel">
+      <svg width="200" height="96" viewBox="0 0 100 48" shape-rendering="crispEdges" aria-label="Stepped violet stone pixel masonry">
+        <rect x="6" y="4" width="88" height="8" fill="#612c61"/>
+        <rect x="14" y="12" width="72" height="24" fill="#301630"/>
+        <rect x="18" y="12" width="64" height="22" fill="#491e49"/>
+        <rect x="24" y="12" width="8" height="20" fill="#612c61"/>
+        <rect x="46" y="12" width="8" height="20" fill="#612c61"/>
+        <rect x="68" y="12" width="8" height="20" fill="#612c61"/>
+        <rect x="4" y="36" width="92" height="8" fill="#612c61"/>
+      </svg>
+      <div class="cap">3-TONE STEPPED STONE MOTIF</div>
+    </div>
+  </div>
+</template>
+
+<template id="application" data-name="Application · delta patcher dialog in this taste" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-pixel); }
+    .win { padding: 24px 28px; display: grid; gap: 16px; }
+    .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--taste-stone); padding-bottom: 12px; }
+    .title { font-size: 22px; line-height: 26px; font-weight: 700; color: var(--taste-ink); display: inline-flex; align-items: center; gap: 10px; }
+    .ver { font: 400 11px/14px var(--taste-micro); color: var(--taste-ink-soft); }
+    .field-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+    .input {
+      background: var(--taste-ground); color: var(--taste-ink); border: 2px solid var(--taste-line);
+      padding: 8px 10px; font: 400 15px/18px var(--taste-pixel); border-radius: var(--taste-radius);
+    }
+    .input:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .btn {
+      background: var(--taste-ground); color: var(--taste-ink); border: 2px solid var(--taste-line);
+      padding: 8px 12px; font: 400 15px/18px var(--taste-pixel); border-radius: var(--taste-radius); cursor: pointer;
+    }
+    .btn:hover { border-color: var(--taste-accent); color: var(--taste-accent); }
+    .btn:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    .box { border: 4px solid var(--taste-line); padding: 14px 16px; display: grid; gap: 6px; }
+    .st { font-size: 16px; line-height: 22px; color: var(--taste-ok); font-weight: 700; }
+    .sub { font-size: 14px; line-height: 18px; color: var(--taste-ink-soft); }
+    .modes { display: flex; gap: 24px; flex-wrap: wrap; padding: 2px 0; }
+    .mode {
+      background: transparent; border: 0; padding: 4px 2px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px; font: 700 18px/22px var(--taste-pixel);
+    }
+    .mode.is-active { color: var(--taste-accent); }
+    .mode:not(.is-active) { color: var(--taste-ink); font-weight: 400; }
+    .mode:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 3px; }
+    .actions { display: flex; gap: 14px; align-items: center; padding-top: 4px; }
+    .primary {
+      background: var(--taste-ground); color: var(--taste-accent); border: 2px solid var(--taste-accent);
+      padding: 10px 18px; font: 700 18px/22px var(--taste-pixel); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 10px;
+    }
+    .primary:hover { background: var(--taste-accent); color: var(--taste-ground); }
+    .primary:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+    .log { border-top: 2px solid #2b2b33; padding-top: 10px; font-size: 14px; line-height: 20px; color: var(--taste-ink-soft); }
+    .foot { text-align: center; font: 400 11px/14px var(--taste-micro); color: var(--taste-ink-soft); letter-spacing: 0.08em; }
+  </style>
+  <div class="win">
+    <div class="hdr">
+      <div class="title">
+        <svg width="16" height="16" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h2v1h2V1h2v3H6v1H5v1H3V5H2V4H1z" fill="#ff0000"/></svg>
+        Lantern QoL Patcher
+      </div>
+      <span class="ver">V0.1.0 · PROTON READY</span>
+    </div>
+
+    <div class="field-row">
+      <input class="input" type="text" value="~/.local/share/Steam/steamapps/common/TargetGame" aria-label="Game directory">
+      <button class="btn" type="button">Browse</button>
+      <button class="btn" type="button">Scan</button>
+    </div>
+
+    <div class="box">
+      <div class="st">* Vanilla data file verified (62.9 MB · Ready to patch).</div>
+      <div class="sub">Original binary will be copied to data.win.vanilla.bak before patching.</div>
+    </div>
+
+    <div class="modes">
+      <button class="mode is-active" type="button" data-mode="direct">
+        <svg width="14" height="14" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h2v1h2V1h2v3H6v1H5v1H3V5H2V4H1z" fill="#ff0000"/></svg>
+        Direct Patch
+      </button>
+      <button class="mode" type="button" data-mode="overlay">Overlay Archive</button>
+    </div>
+
+    <div class="actions">
+      <button class="primary" type="button">Apply Patch</button>
+      <button class="btn" type="button">Restore Vanilla</button>
+    </div>
+
+    <div class="log">* Detected Steam Proton library · Save folder synced cleanly.</div>
+    <div class="foot">NO BLUR · 0PX CORNERS · STEPPED PIXEL UI</div>
+  </div>
+</template>
+<script>
+  taste.setup('application', (root) => {
+    const buttons = [...root.querySelectorAll('.mode')];
+    const apply = root.querySelector('.primary');
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        buttons.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          const svg = b.querySelector('svg');
+          if (svg) svg.style.display = active ? 'block' : 'none';
+        });
+        apply.textContent = btn.dataset.mode === 'direct' ? 'Apply Patch' : 'Extract Overlay';
+      });
+    });
+  });
+</script>
+</body>
+</html>
