@@ -4,31 +4,27 @@ gml_Object_obj_time_Draw_64:
       mod_achievements_draw_toast();
 
 gml_Object_obj_dogshrine_Create_0:
-  - type: findreplace
+  - type: findreplacetrim
     find: |-
       if (global.osflavor != 4)
-      {
           room_goto(room_of_dog);
-      }
     code: |-
       // Dog Shrine unlocked on PC for PlayStation trophy parity
 
 gml_Object_obj_kitchenchecker_Create_0:
-  - type: findreplace
+  - type: findreplacetrim
     find: |-
       if (global.osflavor == 4)
-      {
           dogdoor = instance_create(212, 57, obj_doorXmusicfade);
-      }
     code: |-
       dogdoor = instance_create(212, 57, obj_doorXmusicfade);
 
 gml_Object_obj_kitchenchecker_Alarm_2:
   - type: findreplace
     find: |-
-              if (global.osflavor == 4 && global.flag[82] == 1)
+      if (global.osflavor == 4 && global.flag[82] == 1)
     code: |-
-              if (global.flag[82] == 1)
+      if (global.flag[82] == 1)
 
 gml_Object_obj_npc_room_Create_0:
   - type: findreplace
@@ -57,68 +53,52 @@ gml_Object_obj_settingsmenu_Draw_0:
           }
           exit;
       }
-  - type: findreplace
+  - type: findreplacetrim
     find: |-
-          menu_max = 4;
-          if (!has_pad)
-          {
-              menu_max = 3;
-          }
-    code: |-
-          menu_max = 5;
-          if (!has_pad)
-          {
-              menu_max = 4;
-          }
-  - type: findreplace
-    find: |-
-          if (has_pad)
-          {
-              if (menu != 4)
-              {
-                  draw_set_color(c_white);
-              }
-              else
-              {
-                  draw_set_color(c_yellow);
-              }
-              draw_text(20, 160, scr_gettext("settings_joyconfig"));
-          }
-    code: |-
-          if (menu != 4)
-          {
-              draw_set_color(c_white);
-          }
-          else
-          {
-              draw_set_color(c_yellow);
-          }
-          var unl_cnt = 0;
-          if (variable_global_exists("ach_count"))
-          {
-              for (var ai = 0; ai < global.ach_count; ai += 1)
-              {
-                  if (global.ach_unlocked[ai] != 0)
-                  {
-                      unl_cnt += 1;
-                  }
-              }
-          }
-          draw_text(20, 160, "TROPHIES");
-          draw_text(104, 160, string(unl_cnt) + " / 30");
+      menu_max = 4;
 
-          if (has_pad)
+      if (!has_pad)
+          menu_max = 3;
+    code: |-
+      menu_max = 5;
+      if (!has_pad)
+          menu_max = 4;
+  - type: findreplacetrim
+    find: |-
+      if (has_pad)
+      {
+          if (menu != 4)
+              draw_set_color(c_white);
+          else
+              draw_set_color(c_yellow);
+
+          draw_text(20, 160, scr_gettext("settings_joyconfig"));
+      }
+    code: |-
+      if (menu != 4)
+          draw_set_color(c_white);
+      else
+          draw_set_color(c_yellow);
+      var unl_cnt = 0;
+      if (variable_global_exists("ach_count"))
+      {
+          for (var ai = 0; ai < global.ach_count; ai += 1)
           {
-              if (menu != 5)
-              {
-                  draw_set_color(c_white);
-              }
-              else
-              {
-                  draw_set_color(c_yellow);
-              }
-              draw_text(20, 184, scr_gettext("settings_joyconfig"));
+              if (global.ach_unlocked[ai] != 0)
+                  unl_cnt += 1;
           }
+      }
+      draw_text(20, 160, "TROPHIES");
+      draw_text(104, 160, string(unl_cnt) + " / 30");
+
+      if (has_pad)
+      {
+          if (menu != 5)
+              draw_set_color(c_white);
+          else
+              draw_set_color(c_yellow);
+          draw_text(20, 184, scr_gettext("settings_joyconfig"));
+      }
   - type: findreplace
     find: |-
       if (global.osflavor <= 2 && menu == 4 && menu_engage == 1)
