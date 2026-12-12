@@ -146,3 +146,4 @@ When `dist/undertale-qol-v1.08.bsdiff`, `dist/patch-manifest.json`, and `dist/un
 - **Al. Lopez (`AL2009man`)** — [Gamepad Prompt Asset Pack](https://github.com/AL2009man/Gamepad-Prompt-Asset-Pack) (MIT License) for positional/controller prompt references.
 - **Senjay-id** — [GMLoader](https://github.com/Senjay-id/GMLoader).
 - **UndertaleModTool Team** — [UndertaleModLib & Underanalyzer](https://github.com/UnderminersTeam/UndertaleModTool).
+- **Stefie Justprince (`eifetx`) & Jason Kottke** — [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) and [Silkscreen](https://github.com/googlefonts/silkscreen) (SIL Open Font License 1.1) embedded in the Rust installer UI.

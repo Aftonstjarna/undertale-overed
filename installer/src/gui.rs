@@ -1,9 +1,13 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
+use std::sync::Arc;
 use std::thread;
 
 use anyhow::Result;
-use eframe::egui;
+use eframe::egui::{
+    self, Align, Color32, FontData, FontDefinitions, FontFamily, FontId, IconData, Layout, Pos2,
+    Rect, Rounding, Sense, Stroke, TextStyle, Vec2,
+};
 
 use crate::assets::{
     gmloader_zip_available_hint, load_default_manifest, patch_available_hint,
@@ -14,6 +18,34 @@ use crate::patch::{
     InstallInspection, InstallState, PatchManifest,
 };
 use crate::steam::{detect_save_dir, detect_undertale_installs, infer_steam_root, UndertaleInstall};
+
+// Palette extracted in taste/undertale-menu/index.html (:root tokens)
+const TASTE_GROUND: Color32 = Color32::from_rgb(0x00, 0x00, 0x00);
+const TASTE_INK: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
+const TASTE_INK_SOFT: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
+const TASTE_ACCENT: Color32 = Color32::from_rgb(0xFF, 0xFF, 0x00);
+const TASTE_CURSOR: Color32 = Color32::from_rgb(0xFF, 0x00, 0x00);
+const TASTE_OK: Color32 = Color32::from_rgb(0x22, 0xB1, 0x4C);
+const TASTE_STONE: Color32 = Color32::from_rgb(0x61, 0x2C, 0x61);
+const TASTE_STONE_MID: Color32 = Color32::from_rgb(0x49, 0x1E, 0x49);
+const TASTE_STONE_DARK: Color32 = Color32::from_rgb(0x30, 0x16, 0x30);
+const TASTE_RULE_DARK: Color32 = Color32::from_rgb(0x2B, 0x2B, 0x33);
+
+const FONT_PIXEL_REGULAR: &[u8] = include_bytes!("../assets/fonts/PixelifySans-Regular.ttf");
+const FONT_PIXEL_BOLD: &[u8] = include_bytes!("../assets/fonts/PixelifySans-Bold.ttf");
+const FONT_MICRO: &[u8] = include_bytes!("../assets/fonts/Silkscreen-Regular.ttf");
+
+/// 8x8 pixel heart bitmap matching `taste/undertale-menu/index.html`.
+const HEART_BITMAP_8X8: [u8; 8] = [
+    0b0000_0000,
+    0b0110_0110,
+    0b0111_1110,
+    0b0111_1110,
+    0b0011_1100,
+    0b0001_1000,
+    0b0000_0000,
+    0b0000_0000,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstallMode {
@@ -28,6 +60,347 @@ enum UiEvent {
     PickedGameFolder(Option<PathBuf>),
     PickedPatchFile(Option<PathBuf>),
     PickedZipFile(Option<PathBuf>),
+}
+
+pub fn build_taste_fonts() -> FontDefinitions {
+    let mut fonts = FontDefinitions::default();
+    fonts.font_data.insert(
+        "pixel_regular".to_owned(),
+        FontData::from_static(FONT_PIXEL_REGULAR),
+    );
+    fonts.font_data.insert(
+        "pixel_bold".to_owned(),
+        FontData::from_static(FONT_PIXEL_BOLD),
+    );
+    fonts
+        .font_data
+        .insert("micro".to_owned(), FontData::from_static(FONT_MICRO));
+
+    fonts
+        .families
+        .entry(FontFamily::Proportional)
+        .or_default()
+        .insert(0, "pixel_regular".to_owned());
+    fonts
+        .families
+        .entry(FontFamily::Monospace)
+        .or_default()
+        .insert(0, "pixel_regular".to_owned());
+    fonts.families.insert(
+        FontFamily::Name("pixel_bold".into()),
+        vec!["pixel_bold".to_owned(), "pixel_regular".to_owned()],
+    );
+    fonts.families.insert(
+        FontFamily::Name("micro".into()),
+        vec!["micro".to_owned(), "pixel_regular".to_owned()],
+    );
+
+    fonts
+}
+
+pub fn make_heart_window_icon() -> IconData {
+    const SIZE: usize = 32;
+    const SCALE: usize = 4;
+    let mut rgba = vec![0u8; SIZE * SIZE * 4];
+
+    for (by, row_bits) in HEART_BITMAP_8X8.iter().enumerate() {
+        for bx in 0..8usize {
+            if (row_bits >> (7 - bx)) & 1 == 1 {
+                for dy in 0..SCALE {
+                    for dx in 0..SCALE {
+                        let px = bx * SCALE + dx;
+                        let py = by * SCALE + dy;
+                        let idx = (py * SIZE + px) * 4;
+                        rgba[idx] = 0xFF;
+                        rgba[idx + 1] = 0x00;
+                        rgba[idx + 2] = 0x00;
+                        rgba[idx + 3] = 0xFF;
+                    }
+                }
+            }
+        }
+    }
+
+    IconData {
+        rgba,
+        width: SIZE as u32,
+        height: SIZE as u32,
+    }
+}
+
+fn font_pixel(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Proportional)
+}
+
+fn font_pixel_bold(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("pixel_bold".into()))
+}
+
+fn font_micro(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("micro".into()))
+}
+
+fn configure_taste_style(ctx: &egui::Context) {
+    ctx.set_fonts(build_taste_fonts());
+
+    let mut style = (*ctx.style()).clone();
+    style.animation_time = 0.0;
+
+    style.text_styles.insert(TextStyle::Body, font_pixel(16.0));
+    style.text_styles.insert(TextStyle::Button, font_pixel(16.0));
+    style.text_styles.insert(TextStyle::Small, font_pixel(14.0));
+    style
+        .text_styles
+        .insert(TextStyle::Monospace, font_pixel(14.0));
+    style
+        .text_styles
+        .insert(TextStyle::Heading, font_pixel_bold(22.0));
+
+    let mut visuals = egui::Visuals::dark();
+    visuals.panel_fill = TASTE_GROUND;
+    visuals.window_fill = TASTE_GROUND;
+    visuals.extreme_bg_color = TASTE_GROUND;
+    visuals.faint_bg_color = TASTE_GROUND;
+    visuals.code_bg_color = TASTE_GROUND;
+    visuals.window_rounding = Rounding::ZERO;
+    visuals.menu_rounding = Rounding::ZERO;
+    visuals.window_shadow = egui::epaint::Shadow::NONE;
+    visuals.popup_shadow = egui::epaint::Shadow::NONE;
+    visuals.window_stroke = Stroke::new(4.0_f32, TASTE_INK);
+    visuals.selection.bg_fill = TASTE_STONE;
+    visuals.selection.stroke = Stroke::new(2.0_f32, TASTE_ACCENT);
+    visuals.hyperlink_color = TASTE_ACCENT;
+    visuals.warn_fg_color = TASTE_ACCENT;
+    visuals.error_fg_color = TASTE_CURSOR;
+
+    let configure_widget =
+        |w: &mut egui::style::WidgetVisuals, border_color: Color32, text_color: Color32| {
+            w.bg_fill = TASTE_GROUND;
+            w.weak_bg_fill = TASTE_GROUND;
+            w.bg_stroke = Stroke::new(2.0_f32, border_color);
+            w.fg_stroke = Stroke::new(2.0_f32, text_color);
+            w.rounding = Rounding::ZERO;
+            w.expansion = 0.0;
+        };
+
+    configure_widget(&mut visuals.widgets.noninteractive, TASTE_RULE_DARK, TASTE_INK);
+    configure_widget(&mut visuals.widgets.inactive, TASTE_INK, TASTE_INK);
+    configure_widget(&mut visuals.widgets.hovered, TASTE_ACCENT, TASTE_ACCENT);
+    configure_widget(&mut visuals.widgets.active, TASTE_ACCENT, TASTE_ACCENT);
+    configure_widget(&mut visuals.widgets.open, TASTE_ACCENT, TASTE_ACCENT);
+
+    style.visuals = visuals;
+    style.spacing.item_spacing = Vec2::new(10.0, 10.0);
+    style.spacing.button_padding = Vec2::new(12.0, 7.0);
+    ctx.set_style(style);
+}
+
+fn draw_pixel_heart(painter: &egui::Painter, top_left: Pos2, px_size: f32) {
+    for (y, row_bits) in HEART_BITMAP_8X8.iter().enumerate() {
+        for x in 0..8usize {
+            if (row_bits >> (7 - x)) & 1 == 1 {
+                let p = Pos2::new(
+                    top_left.x + x as f32 * px_size,
+                    top_left.y + y as f32 * px_size,
+                );
+                painter.rect_filled(
+                    Rect::from_min_size(p, Vec2::splat(px_size)),
+                    Rounding::ZERO,
+                    TASTE_CURSOR,
+                );
+            }
+        }
+    }
+}
+
+fn draw_stone_divider(ui: &mut egui::Ui) {
+    let width = ui.available_width().max(64.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 8.0), Sense::hover());
+    let p = ui.painter();
+
+    p.rect_filled(
+        Rect::from_min_size(rect.min, Vec2::new(width, 2.0)),
+        Rounding::ZERO,
+        TASTE_STONE,
+    );
+    p.rect_filled(
+        Rect::from_min_size(Pos2::new(rect.min.x, rect.min.y + 2.0), Vec2::new(width, 4.0)),
+        Rounding::ZERO,
+        TASTE_STONE_DARK,
+    );
+
+    let mut x = rect.min.x;
+    while x < rect.max.x {
+        let block_w = 24.0_f32.min(rect.max.x - x);
+        p.rect_filled(
+            Rect::from_min_size(Pos2::new(x, rect.min.y + 2.0), Vec2::new(block_w, 4.0)),
+            Rounding::ZERO,
+            TASTE_STONE_MID,
+        );
+        x += 32.0;
+    }
+
+    p.rect_filled(
+        Rect::from_min_size(Pos2::new(rect.min.x, rect.min.y + 6.0), Vec2::new(width, 2.0)),
+        Rounding::ZERO,
+        TASTE_STONE,
+    );
+}
+
+fn draw_status_tag(ui: &mut egui::Ui, label: &str, color: Color32) {
+    egui::Frame::none()
+        .fill(TASTE_GROUND)
+        .stroke(Stroke::new(2.0_f32, color))
+        .rounding(Rounding::ZERO)
+        .inner_margin(egui::Margin::symmetric(8.0, 4.0))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 7.0;
+                let (sq_rect, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
+                ui.painter().rect_filled(sq_rect, Rounding::ZERO, color);
+                ui.label(
+                    egui::RichText::new(label)
+                        .font(font_micro(11.0))
+                        .color(color),
+                );
+            });
+        });
+}
+
+fn draw_dark_rule(ui: &mut egui::Ui) {
+    let width = ui.available_width().max(32.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 2.0), Sense::hover());
+    ui.painter()
+        .rect_filled(rect, Rounding::ZERO, TASTE_RULE_DARK);
+}
+
+fn mode_choice_button(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
+    let font = if selected {
+        font_pixel_bold(18.0)
+    } else {
+        font_pixel(18.0)
+    };
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), TASTE_INK);
+    let desired = Vec2::new(galley.size().x + 34.0, galley.size().y.max(20.0) + 10.0);
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
+
+    let active = selected || resp.hovered();
+    let text_color = if active { TASTE_ACCENT } else { TASTE_INK };
+    let draw_font = if active { font_pixel_bold(18.0) } else { font };
+    let y_shift = if resp.is_pointer_button_down_on() {
+        2.0
+    } else {
+        0.0
+    };
+
+    if resp.has_focus() {
+        ui.painter()
+            .rect_stroke(rect, Rounding::ZERO, Stroke::new(2.0_f32, TASTE_ACCENT));
+    }
+
+    if active {
+        let heart_top = Pos2::new(rect.min.x + 6.0, rect.center().y - 8.0 + y_shift);
+        draw_pixel_heart(ui.painter(), heart_top, 2.0);
+    }
+
+    let text_galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), draw_font, text_color);
+    let text_pos = Pos2::new(
+        rect.min.x + 26.0,
+        rect.center().y - text_galley.size().y * 0.5 + y_shift,
+    );
+    ui.painter().galley(text_pos, text_galley, text_color);
+
+    resp
+}
+
+fn primary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Response {
+    let font = font_pixel_bold(17.0);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font.clone(), TASTE_ACCENT);
+    let desired = Vec2::new(galley.size().x + 28.0, galley.size().y + 16.0);
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, resp) = ui.allocate_exact_size(desired, sense);
+
+    let (fill, border, fg) = if !enabled {
+        (TASTE_GROUND, TASTE_RULE_DARK, TASTE_INK_SOFT)
+    } else if resp.hovered() {
+        (TASTE_ACCENT, TASTE_ACCENT, TASTE_GROUND)
+    } else {
+        (TASTE_GROUND, TASTE_ACCENT, TASTE_ACCENT)
+    };
+
+    ui.painter().rect_filled(rect, Rounding::ZERO, fill);
+    ui.painter()
+        .rect_stroke(rect, Rounding::ZERO, Stroke::new(2.0_f32, border));
+    if resp.has_focus() {
+        ui.painter()
+            .rect_stroke(rect.expand(3.0), Rounding::ZERO, Stroke::new(2.0_f32, TASTE_INK));
+    }
+
+    let y_shift = if enabled && resp.is_pointer_button_down_on() {
+        2.0
+    } else {
+        0.0
+    };
+    let draw_galley = ui.painter().layout_no_wrap(label.to_owned(), font, fg);
+    let text_pos = Pos2::new(
+        rect.center().x - draw_galley.size().x * 0.5,
+        rect.center().y - draw_galley.size().y * 0.5 + y_shift,
+    );
+    ui.painter().galley(text_pos, draw_galley, fg);
+
+    resp
+}
+
+fn secondary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Response {
+    let font = font_pixel(16.0);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font.clone(), TASTE_INK);
+    let desired = Vec2::new(galley.size().x + 24.0, galley.size().y + 16.0);
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, resp) = ui.allocate_exact_size(desired, sense);
+
+    let (border, fg) = if !enabled {
+        (TASTE_RULE_DARK, TASTE_INK_SOFT)
+    } else if resp.hovered() {
+        (TASTE_ACCENT, TASTE_ACCENT)
+    } else {
+        (TASTE_INK, TASTE_INK)
+    };
+
+    ui.painter().rect_filled(rect, Rounding::ZERO, TASTE_GROUND);
+    ui.painter()
+        .rect_stroke(rect, Rounding::ZERO, Stroke::new(2.0_f32, border));
+    if resp.has_focus() {
+        ui.painter()
+            .rect_stroke(rect.expand(3.0), Rounding::ZERO, Stroke::new(2.0_f32, TASTE_ACCENT));
+    }
+
+    let y_shift = if enabled && resp.is_pointer_button_down_on() {
+        2.0
+    } else {
+        0.0
+    };
+    let draw_galley = ui.painter().layout_no_wrap(label.to_owned(), font, fg);
+    let text_pos = Pos2::new(
+        rect.center().x - draw_galley.size().x * 0.5,
+        rect.center().y - draw_galley.size().y * 0.5 + y_shift,
+    );
+    ui.painter().galley(text_pos, draw_galley, fg);
+
+    resp
 }
 
 pub struct InstallerApp {
@@ -58,7 +431,7 @@ impl InstallerApp {
         let manifest = load_default_manifest();
         let mut logs = Vec::new();
         if detected.is_empty() {
-            logs.push("No Undertale Steam folder found automatically. Use Browse... to pick your Undertale folder.".to_string());
+            logs.push("No Undertale Steam folder found automatically. Use Browse to pick your Undertale folder.".to_string());
         } else {
             logs.push(format!(
                 "Detected {} Undertale Steam folder(s).",
@@ -355,327 +728,448 @@ impl eframe::App for InstallerApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_worker(ctx);
 
-        let gold = egui::Color32::from_rgb(245, 208, 66);
-        let green = egui::Color32::from_rgb(120, 220, 130);
-        let amber = egui::Color32::from_rgb(245, 180, 75);
-        let red = egui::Color32::from_rgb(240, 105, 105);
-        let muted = egui::Color32::from_gray(165);
+        let platform_tag = if cfg!(target_os = "linux") {
+            concat!("V", env!("CARGO_PKG_VERSION"), " · PROTON READY")
+        } else {
+            concat!("V", env!("CARGO_PKG_VERSION"), " · DIRECT PATCH")
+        };
 
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.spacing_mut().item_spacing.y = 8.0;
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::none()
+                    .fill(TASTE_GROUND)
+                    .inner_margin(egui::Margin::symmetric(24.0, 20.0)),
+            )
+            .show(ctx, |ui| {
+                ui.spacing_mut().item_spacing.y = 10.0;
 
-            ui.heading(egui::RichText::new("Undertale QoL Mod Installer").color(gold).strong());
-            ui.label(
-                egui::RichText::new(
-                    "Dynamic controller prompts • In-game PS trophies & Dog Shrine • Quicksave • Sprint",
-                )
-                .small()
-                .color(muted),
-            );
-            ui.separator();
-
-            // Game folder selection
-            ui.label(egui::RichText::new("Undertale Game Folder").strong());
-
-            if !self.detected.is_empty() {
+                // Header with pixel heart + stepped violet ruins divider
                 ui.horizontal(|ui| {
-                    ui.label("Detected:");
-                    let current_label = self
-                        .detected
-                        .get(self.selected_detected_idx)
-                        .map(|d| format!("{} ({})", d.path.display(), d.build_kind.label()))
-                        .unwrap_or_default();
+                    let (heart_rect, _) =
+                        ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                    draw_pixel_heart(ui.painter(), heart_rect.min, 2.0);
+                    ui.label(
+                        egui::RichText::new("Undertale QoL Installer")
+                            .font(font_pixel_bold(22.0))
+                            .color(TASTE_INK),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(
+                            egui::RichText::new(platform_tag)
+                                .font(font_micro(11.0))
+                                .color(TASTE_INK_SOFT),
+                        );
+                    });
+                });
 
-                    egui::ComboBox::from_id_salt("detected_installs")
-                        .selected_text(current_label)
-                        .width(ui.available_width() - 90.0)
-                        .show_ui(ui, |ui| {
-                            for (idx, item) in self.detected.clone().into_iter().enumerate() {
-                                let label = format!(
-                                    "{} ({})",
-                                    item.path.display(),
-                                    item.build_kind.label()
-                                );
-                                if ui
-                                    .selectable_value(&mut self.selected_detected_idx, idx, label)
-                                    .clicked()
-                                {
-                                    self.game_dir_text = item.path.display().to_string();
-                                    self.trigger_inspect(Some(ctx));
+                draw_stone_divider(ui);
+
+                // Game folder detection + picker
+                if !self.detected.is_empty() {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new("STEAM:")
+                                .font(font_micro(11.0))
+                                .color(TASTE_INK_SOFT),
+                        );
+                        let current_label = self
+                            .detected
+                            .get(self.selected_detected_idx)
+                            .map(|d| format!("{} ({})", d.path.display(), d.build_kind.label()))
+                            .unwrap_or_default();
+
+                        egui::ComboBox::from_id_salt("detected_installs")
+                            .selected_text(current_label)
+                            .width((ui.available_width() - 82.0).max(160.0))
+                            .show_ui(ui, |ui| {
+                                for (idx, item) in self.detected.clone().into_iter().enumerate() {
+                                    let label = format!(
+                                        "{} ({})",
+                                        item.path.display(),
+                                        item.build_kind.label()
+                                    );
+                                    if ui
+                                        .selectable_value(&mut self.selected_detected_idx, idx, label)
+                                        .clicked()
+                                    {
+                                        self.game_dir_text = item.path.display().to_string();
+                                        self.trigger_inspect(Some(ctx));
+                                    }
                                 }
-                            }
-                        });
+                            });
 
-                    if ui.add_enabled(!self.busy, egui::Button::new("Re-scan")).clicked() {
-                        self.trigger_rescan();
+                        if ui.add_enabled(!self.busy, egui::Button::new("Scan")).clicked() {
+                            self.trigger_rescan();
+                        }
+                    });
+                }
+
+                ui.horizontal(|ui| {
+                    let edit = ui.add_enabled(
+                        !self.busy,
+                        egui::TextEdit::singleline(&mut self.game_dir_text)
+                            .desired_width((ui.available_width() - 166.0).max(180.0))
+                            .font(font_pixel(15.0))
+                            .hint_text("/path/to/Steam/steamapps/common/Undertale"),
+                    );
+                    if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        self.trigger_inspect(Some(ctx));
+                    }
+                    if ui
+                        .add_enabled(!self.busy, egui::Button::new("Browse"))
+                        .clicked()
+                    {
+                        self.trigger_pick_folder(ctx);
+                    }
+                    if ui
+                        .add_enabled(!self.busy, egui::Button::new("Check"))
+                        .clicked()
+                    {
+                        self.trigger_inspect(Some(ctx));
                     }
                 });
-            }
 
-            ui.horizontal(|ui| {
-                let edit = ui.add_enabled(
-                    !self.busy,
-                    egui::TextEdit::singleline(&mut self.game_dir_text)
-                        .desired_width(ui.available_width() - 150.0)
-                        .hint_text("/path/to/Steam/steamapps/common/Undertale"),
-                );
-                if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                    self.trigger_inspect(Some(ctx));
-                }
-                if ui.add_enabled(!self.busy, egui::Button::new("Browse...")).clicked() {
-                    self.trigger_pick_folder(ctx);
-                }
-                if ui.add_enabled(!self.busy, egui::Button::new("Check")).clicked() {
-                    self.trigger_inspect(Some(ctx));
-                }
-            });
+                // 4px white Undertale dialog status frame
+                egui::Frame::none()
+                    .fill(TASTE_GROUND)
+                    .stroke(Stroke::new(4.0_f32, TASTE_INK))
+                    .rounding(Rounding::ZERO)
+                    .inner_margin(egui::Margin::symmetric(16.0, 14.0))
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        if self.busy {
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(
+                                    egui::RichText::new("* Working...")
+                                        .font(font_pixel(17.0))
+                                        .color(TASTE_ACCENT),
+                                );
+                            });
+                        } else if let Some(insp) = &self.inspection {
+                            let (tag_label, tag_color, line, note) = match insp.state {
+                                InstallState::VanillaReady => (
+                                    "READY",
+                                    TASTE_OK,
+                                    "* Vanilla data.win v1.08 verified. Ready to patch.",
+                                    "Original file will be copied to data.win.vanilla.bak before patching.",
+                                ),
+                                InstallState::ModInstalled => (
+                                    "PATCHED",
+                                    TASTE_ACCENT,
+                                    "* Undertale QoL Mod is active and verified.",
+                                    "Patched data.win matches this release manifest.",
+                                ),
+                                InstallState::ModifiedWithVanillaBackup => (
+                                    "BACKUP FOUND",
+                                    TASTE_ACCENT,
+                                    "* Modified data.win detected alongside a vanilla backup.",
+                                    "Choose Reinstall or Restore Vanilla below.",
+                                ),
+                                InstallState::LinuxNativeDepot => (
+                                    "WRONG DEPOT",
+                                    TASTE_CURSOR,
+                                    "* Native Linux game.unx depot detected.",
+                                    "In Steam: Undertale -> Properties -> Compatibility -> Force Proton to install Windows data.win.",
+                                ),
+                                InstallState::UnknownDataWin => (
+                                    "UNRECOGNIZED",
+                                    TASTE_CURSOR,
+                                    "* data.win does not match vanilla PC Steam v1.08.",
+                                    "Verify game files in Steam before installing.",
+                                ),
+                                InstallState::MissingDataWin => (
+                                    "MISSING",
+                                    TASTE_CURSOR,
+                                    "* data.win was not found in the selected folder.",
+                                    "Pick your Undertale installation directory above.",
+                                ),
+                            };
 
-            // Status frame
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                if self.busy {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label("Working...");
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new(line)
+                                        .font(font_pixel_bold(17.0))
+                                        .color(tag_color),
+                                );
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    draw_status_tag(ui, tag_label, tag_color);
+                                });
+                            });
+                            ui.label(
+                                egui::RichText::new(note)
+                                    .font(font_pixel(14.0))
+                                    .color(TASTE_INK_SOFT),
+                            );
+
+                            if insp.data_win_sha256.is_some() || insp.backup_path.is_some() {
+                                ui.horizontal(|ui| {
+                                    if let Some(hash) = &insp.data_win_sha256 {
+                                        ui.label(
+                                            egui::RichText::new(format!("SHA256 {}", &hash[..16]))
+                                                .font(font_micro(10.0))
+                                                .color(TASTE_INK_SOFT),
+                                        );
+                                    }
+                                    if let Some(bak) = &insp.backup_path {
+                                        let bak_name = bak
+                                            .file_name()
+                                            .and_then(|n| n.to_str())
+                                            .unwrap_or("present");
+                                        ui.label(
+                                            egui::RichText::new(format!("· BACKUP {bak_name}"))
+                                                .font(font_micro(10.0))
+                                                .color(TASTE_OK),
+                                        );
+                                    }
+                                });
+                            }
+                        } else {
+                            ui.label(
+                                egui::RichText::new("* Select an Undertale folder to begin.")
+                                    .font(font_pixel(16.0))
+                                    .color(TASTE_INK_SOFT),
+                            );
+                        }
+
+                        if let Some(err) = &self.last_error {
+                            ui.label(
+                                egui::RichText::new(format!("* ERROR: {err}"))
+                                    .font(font_pixel(14.0))
+                                    .color(TASTE_CURSOR),
+                            );
+                        }
                     });
-                } else if let Some(insp) = &self.inspection {
-                    let (status_color, note) = match insp.state {
-                        InstallState::VanillaReady => (
-                            green,
-                            "Ready to install. Original data.win will be backed up to data.win.vanilla.bak.",
-                        ),
-                        InstallState::ModInstalled => (
-                            gold,
-                            "Patched data.win matches this installer release.",
-                        ),
-                        InstallState::ModifiedWithVanillaBackup => (
-                            amber,
-                            "data.win differs from vanilla, and a verified vanilla backup was found.",
-                        ),
-                        InstallState::LinuxNativeDepot => (
-                            red,
-                            "In Steam: Undertale -> Properties -> Compatibility -> Force a Proton version to download the Windows v1.08 build.",
-                        ),
-                        InstallState::UnknownDataWin => (
-                            red,
-                            "Expected vanilla PC Steam v1.08 data.win. Verify integrity of game files in Steam before installing.",
-                        ),
-                        InstallState::MissingDataWin => (
-                            red,
-                            "Select the Undertale folder containing data.win.",
-                        ),
-                    };
 
-                    ui.label(egui::RichText::new(insp.state.label()).color(status_color).strong());
-                    ui.label(egui::RichText::new(note).small().color(muted));
-                    if let Some(hash) = &insp.data_win_sha256 {
+                // Mode selector (classic Undertale horizontal choice row)
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 20.0;
+                    if mode_choice_button(
+                        ui,
+                        "Direct Patch",
+                        self.mode == InstallMode::DirectPatch,
+                    )
+                    .clicked()
+                    {
+                        self.mode = InstallMode::DirectPatch;
+                    }
+                    if mode_choice_button(
+                        ui,
+                        "GMLoader Overlay",
+                        self.mode == InstallMode::GmloaderOverlay,
+                    )
+                    .clicked()
+                    {
+                        self.mode = InstallMode::GmloaderOverlay;
+                    }
+                });
+
+                let payload_hint = match self.mode {
+                    InstallMode::DirectPatch => {
+                        patch_available_hint(self.custom_patch_path.as_deref())
+                    }
+                    InstallMode::GmloaderOverlay => {
+                        gmloader_zip_available_hint(self.custom_zip_path.as_deref())
+                    }
+                };
+
+                match self.mode {
+                    InstallMode::DirectPatch => {
                         ui.label(
-                            egui::RichText::new(format!("data.win SHA-256: {}", &hash[..16]))
-                                .monospace()
-                                .small()
-                                .color(muted),
+                            egui::RichText::new(
+                                "* Patches data.win directly in Rust (no Wine or GMLoader needed on Linux/macOS).",
+                            )
+                            .font(font_pixel(14.0))
+                            .color(TASTE_INK_SOFT),
                         );
                     }
-                    if let Some(bak) = &insp.backup_path {
-                        ui.label(
-                            egui::RichText::new(format!(
-                                "Vanilla backup: {}",
-                                bak.file_name().and_then(|n| n.to_str()).unwrap_or("present")
-                            ))
-                            .small()
-                            .color(green),
+                    InstallMode::GmloaderOverlay => {
+                        ui.checkbox(
+                            &mut self.set_autogamestart_false,
+                            "Set AutoGameStart=false in GMLoader.ini (recommended on Linux/Steam Deck)",
                         );
                     }
+                }
+
+                if let Some(hint) = &payload_hint {
+                    ui.label(
+                        egui::RichText::new(format!("* {hint}"))
+                            .font(font_pixel(14.0))
+                            .color(TASTE_OK),
+                    );
                 } else {
-                    ui.label(egui::RichText::new("No folder checked yet.").color(muted));
-                }
-
-                if let Some(err) = &self.last_error {
-                    ui.label(egui::RichText::new(err).color(red).small());
-                }
-            });
-
-            // Mode selector
-            ui.label(egui::RichText::new("Install Method").strong());
-            ui.horizontal(|ui| {
-                ui.radio_value(
-                    &mut self.mode,
-                    InstallMode::DirectPatch,
-                    "Direct Patch (Recommended)",
-                );
-                ui.radio_value(
-                    &mut self.mode,
-                    InstallMode::GmloaderOverlay,
-                    "GMLoader Overlay (Mod Stacking)",
-                );
-            });
-
-            let payload_hint = match self.mode {
-                InstallMode::DirectPatch => {
-                    patch_available_hint(self.custom_patch_path.as_deref())
-                }
-                InstallMode::GmloaderOverlay => {
-                    gmloader_zip_available_hint(self.custom_zip_path.as_deref())
-                }
-            };
-
-            match self.mode {
-                InstallMode::DirectPatch => {
                     ui.label(
                         egui::RichText::new(
-                            "Patches data.win directly in pure Rust (no Wine or GMLoader needed on Linux/Steam Deck/macOS).",
+                            "* No bundled payload found; open Advanced options to select an external .bsdiff or .zip.",
                         )
-                        .small()
-                        .color(muted),
+                        .font(font_pixel(14.0))
+                        .color(TASTE_ACCENT),
                     );
                 }
-                InstallMode::GmloaderOverlay => {
-                    ui.checkbox(
-                        &mut self.set_autogamestart_false,
-                        "Set AutoGameStart=false in GMLoader.ini (recommended on Linux/Steam Deck)",
-                    );
-                }
-            }
 
-            if let Some(hint) = &payload_hint {
-                ui.label(egui::RichText::new(hint).small().color(green));
-            } else {
+                ui.collapsing("Advanced options", |ui| {
+                    if self.mode == InstallMode::DirectPatch {
+                        ui.checkbox(
+                            &mut self.force_reinstall,
+                            "Reinstall / re-patch using verified vanilla backup",
+                        );
+                        ui.horizontal(|ui| {
+                            let label = self
+                                .custom_patch_path
+                                .as_ref()
+                                .map(|p| p.display().to_string())
+                                .unwrap_or_else(|| "(using embedded/default patch)".to_string());
+                            if ui
+                                .add_enabled(!self.busy, egui::Button::new("Choose .bsdiff..."))
+                                .clicked()
+                            {
+                                self.trigger_pick_patch(ctx);
+                            }
+                            if self.custom_patch_path.is_some() && ui.button("Clear").clicked() {
+                                self.custom_patch_path = None;
+                            }
+                            ui.label(
+                                egui::RichText::new(label)
+                                    .font(font_pixel(13.0))
+                                    .color(TASTE_INK_SOFT),
+                            );
+                        });
+                    } else {
+                        ui.horizontal(|ui| {
+                            let label = self
+                                .custom_zip_path
+                                .as_ref()
+                                .map(|p| p.display().to_string())
+                                .unwrap_or_else(|| {
+                                    "(using embedded/default GMLoader zip)".to_string()
+                                });
+                            if ui
+                                .add_enabled(!self.busy, egui::Button::new("Choose .zip..."))
+                                .clicked()
+                            {
+                                self.trigger_pick_zip(ctx);
+                            }
+                            if self.custom_zip_path.is_some() && ui.button("Clear").clicked() {
+                                self.custom_zip_path = None;
+                            }
+                            ui.label(
+                                egui::RichText::new(label)
+                                    .font(font_pixel(13.0))
+                                    .color(TASTE_INK_SOFT),
+                            );
+                        });
+                    }
+                });
+
+                // Primary action row
+                let can_install = !self.busy
+                    && payload_hint.is_some()
+                    && !self.game_dir_text.trim().is_empty()
+                    && self.inspection.as_ref().is_some_and(|i| match self.mode {
+                        InstallMode::DirectPatch => matches!(
+                            i.state,
+                            InstallState::VanillaReady
+                                | InstallState::ModifiedWithVanillaBackup
+                                | InstallState::ModInstalled
+                        ),
+                        InstallMode::GmloaderOverlay => true,
+                    });
+
+                let can_uninstall = !self.busy
+                    && self
+                        .inspection
+                        .as_ref()
+                        .is_some_and(|i| i.backup_path.is_some());
+
+                let install_label = match (self.mode, self.inspection.as_ref().map(|i| i.state)) {
+                    (InstallMode::DirectPatch, Some(InstallState::ModInstalled)) => "Reinstall Mod",
+                    (InstallMode::DirectPatch, _) => "Install Mod",
+                    (InstallMode::GmloaderOverlay, _) => "Extract Overlay",
+                };
+
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 14.0;
+                    if primary_button(ui, install_label, can_install).clicked() {
+                        if self
+                            .inspection
+                            .as_ref()
+                            .is_some_and(|i| i.state == InstallState::ModInstalled)
+                        {
+                            self.force_reinstall = true;
+                        }
+                        self.trigger_install(ctx);
+                    }
+
+                    if secondary_button(ui, "Restore Vanilla", can_uninstall).clicked() {
+                        self.trigger_uninstall(ctx);
+                    }
+                });
+
+                if let Some(save_dir) = self.current_save_dir() {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            egui::RichText::new("SAVES:")
+                                .font(font_micro(10.0))
+                                .color(TASTE_INK_SOFT),
+                        );
+                        let path_str = save_dir.display().to_string();
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(&path_str)
+                                    .font(font_pixel(13.0))
+                                    .color(TASTE_INK),
+                            )
+                            .truncate(),
+                        );
+                        if ui.small_button("Copy").clicked() {
+                            ctx.copy_text(path_str);
+                            self.logs
+                                .push("Copied save folder path to clipboard.".to_string());
+                        }
+                    });
+                }
+
+                #[cfg(target_os = "linux")]
                 ui.label(
                     egui::RichText::new(
-                        "No bundled payload detected; expand Advanced below to select an external .bsdiff or .zip file.",
+                        "* Steam Deck / Linux: with Steam Input active, AUTO selects Xbox prompts; choose your controller in the in-game PROMPTS menu or disable Steam Input.",
                     )
-                    .small()
-                    .color(amber),
+                    .font(font_pixel(13.0))
+                    .color(TASTE_INK_SOFT),
                 );
-            }
 
-            ui.collapsing("Advanced options", |ui| {
-                if self.mode == InstallMode::DirectPatch {
-                    ui.checkbox(
-                        &mut self.force_reinstall,
-                        "Reinstall / re-patch using verified vanilla backup",
+                draw_dark_rule(ui);
+
+                egui::ScrollArea::vertical()
+                    .max_height(105.0)
+                    .stick_to_bottom(true)
+                    .show(ui, |ui| {
+                        for line in &self.logs {
+                            ui.label(
+                                egui::RichText::new(format!("* {line}"))
+                                    .font(font_pixel(14.0))
+                                    .color(TASTE_INK_SOFT),
+                            );
+                        }
+                    });
+
+                ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
+                    ui.label(
+                        egui::RichText::new("NO BLUR · 0PX CORNERS · UNDERTALE QOL INSTALLER")
+                            .font(font_micro(10.0))
+                            .color(TASTE_INK_SOFT),
                     );
-                    ui.horizontal(|ui| {
-                        let label = self
-                            .custom_patch_path
-                            .as_ref()
-                            .map(|p| p.display().to_string())
-                            .unwrap_or_else(|| "(using default/embedded patch)".to_string());
-                        if ui.add_enabled(!self.busy, egui::Button::new("Choose .bsdiff...")).clicked() {
-                            self.trigger_pick_patch(ctx);
-                        }
-                        if self.custom_patch_path.is_some() && ui.button("Clear").clicked() {
-                            self.custom_patch_path = None;
-                        }
-                        ui.label(egui::RichText::new(label).small().color(muted));
-                    });
-                } else {
-                    ui.horizontal(|ui| {
-                        let label = self
-                            .custom_zip_path
-                            .as_ref()
-                            .map(|p| p.display().to_string())
-                            .unwrap_or_else(|| "(using default/embedded GMLoader zip)".to_string());
-                        if ui.add_enabled(!self.busy, egui::Button::new("Choose .zip...")).clicked() {
-                            self.trigger_pick_zip(ctx);
-                        }
-                        if self.custom_zip_path.is_some() && ui.button("Clear").clicked() {
-                            self.custom_zip_path = None;
-                        }
-                        ui.label(egui::RichText::new(label).small().color(muted));
-                    });
-                }
+                });
             });
-
-            // Action buttons
-            let can_install = !self.busy
-                && payload_hint.is_some()
-                && !self.game_dir_text.trim().is_empty()
-                && self.inspection.as_ref().is_some_and(|i| match self.mode {
-                    InstallMode::DirectPatch => matches!(
-                        i.state,
-                        InstallState::VanillaReady
-                            | InstallState::ModifiedWithVanillaBackup
-                            | InstallState::ModInstalled
-                    ),
-                    InstallMode::GmloaderOverlay => true,
-                });
-
-            let can_uninstall = !self.busy
-                && self
-                    .inspection
-                    .as_ref()
-                    .is_some_and(|i| i.backup_path.is_some());
-
-            let install_label = match (self.mode, self.inspection.as_ref().map(|i| i.state)) {
-                (InstallMode::DirectPatch, Some(InstallState::ModInstalled)) => "Reinstall Mod",
-                (InstallMode::DirectPatch, _) => "Install Mod",
-                (InstallMode::GmloaderOverlay, _) => "Extract GMLoader Mods",
-            };
-
-            ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(
-                        can_install,
-                        egui::Button::new(egui::RichText::new(install_label).strong()),
-                    )
-                    .clicked()
-                {
-                    if self.inspection.as_ref().is_some_and(|i| i.state == InstallState::ModInstalled) {
-                        self.force_reinstall = true;
-                    }
-                    self.trigger_install(ctx);
-                }
-
-                if ui
-                    .add_enabled(can_uninstall, egui::Button::new("Uninstall / Restore Vanilla"))
-                    .clicked()
-                {
-                    self.trigger_uninstall(ctx);
-                }
-            });
-
-            // Save path & Linux Steam Input note
-            if let Some(save_dir) = self.current_save_dir() {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Saves & config:").small().color(muted));
-                    let path_str = save_dir.display().to_string();
-                    ui.label(egui::RichText::new(&path_str).small().monospace());
-                    if ui.small_button("Copy").clicked() {
-                        ctx.copy_text(path_str);
-                        self.logs.push("Copied save folder path to clipboard.".to_string());
-                    }
-                });
-            }
-
-            #[cfg(target_os = "linux")]
-            ui.label(
-                egui::RichText::new(
-                    "Linux / Steam Deck: with Steam Input active, AUTO shows Xbox prompts; pick your controller in the in-game PROMPTS menu or disable Steam Input.",
-                )
-                .small()
-                .color(muted),
-            );
-
-            ui.separator();
-            ui.label(egui::RichText::new("Activity Log").small().strong());
-            egui::ScrollArea::vertical()
-                .max_height(130.0)
-                .stick_to_bottom(true)
-                .show(ui, |ui| {
-                    for line in &self.logs {
-                        ui.label(egui::RichText::new(line).monospace().small());
-                    }
-                });
-        });
     }
 }
 
 pub fn run_gui(initial_game_dir: Option<PathBuf>) -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([620.0, 560.0])
-            .with_min_inner_size([520.0, 480.0])
+            .with_inner_size([660.0, 620.0])
+            .with_min_inner_size([560.0, 520.0])
+            .with_icon(Arc::new(make_heart_window_icon()))
             .with_title("Undertale QoL Mod Installer"),
         ..Default::default()
     };
@@ -684,11 +1178,49 @@ pub fn run_gui(initial_game_dir: Option<PathBuf>) -> Result<()> {
         "Undertale QoL Mod Installer",
         options,
         Box::new(move |cc| {
-            let mut visuals = egui::Visuals::dark();
-            visuals.panel_fill = egui::Color32::from_rgb(20, 20, 26);
-            cc.egui_ctx.set_visuals(visuals);
+            configure_taste_style(&cc.egui_ctx);
             Ok(Box::new(InstallerApp::new(initial_game_dir)))
         }),
     )
     .map_err(|e| anyhow::anyhow!("Failed to launch GUI window: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builds_embedded_pixel_fonts() {
+        let defs = build_taste_fonts();
+        assert!(defs.font_data.contains_key("pixel_regular"));
+        assert!(defs.font_data.contains_key("pixel_bold"));
+        assert!(defs.font_data.contains_key("micro"));
+
+        let prop = defs.families.get(&FontFamily::Proportional).unwrap();
+        assert_eq!(prop.first().map(String::as_str), Some("pixel_regular"));
+        assert!(defs
+            .families
+            .contains_key(&FontFamily::Name("pixel_bold".into())));
+        assert!(defs.families.contains_key(&FontFamily::Name("micro".into())));
+    }
+
+    #[test]
+    fn builds_32x32_pixel_heart_window_icon() {
+        let icon = make_heart_window_icon();
+        assert_eq!(icon.width, 32);
+        assert_eq!(icon.height, 32);
+        assert_eq!(icon.rgba.len(), 32 * 32 * 4);
+        let red_pixels = icon
+            .rgba
+            .chunks_exact(4)
+            .filter(|px| px == &[0xFF, 0x00, 0x00, 0xFF])
+            .count();
+        let transparent_pixels = icon
+            .rgba
+            .chunks_exact(4)
+            .filter(|px| px[3] == 0x00)
+            .count();
+        assert!(red_pixels > 0);
+        assert_eq!(red_pixels + transparent_pixels, 32 * 32);
+    }
 }
