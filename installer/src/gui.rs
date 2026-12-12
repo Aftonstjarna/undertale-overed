@@ -734,17 +734,21 @@ impl eframe::App for InstallerApp {
             concat!("V", env!("CARGO_PKG_VERSION"), " · DIRECT PATCH")
         };
 
-        egui::CentralPanel::default()
+        egui::TopBottomPanel::top("header")
+            .show_separator_line(false)
             .frame(
                 egui::Frame::none()
                     .fill(TASTE_GROUND)
-                    .inner_margin(egui::Margin::symmetric(24.0, 20.0)),
+                    .inner_margin(egui::Margin {
+                        left: 20.0,
+                        right: 20.0,
+                        top: 14.0,
+                        bottom: 4.0,
+                    }),
             )
             .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing.y = 10.0;
-
-                // Header with pixel heart + stepped violet ruins divider
-                ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.y = 8.0;
+                ui.horizontal_wrapped(|ui| {
                     let (heart_rect, _) =
                         ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
                     draw_pixel_heart(ui.painter(), heart_rect.min, 2.0);
@@ -753,413 +757,542 @@ impl eframe::App for InstallerApp {
                             .font(font_pixel_bold(22.0))
                             .color(TASTE_INK),
                     );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(
-                            egui::RichText::new(platform_tag)
-                                .font(font_micro(11.0))
-                                .color(TASTE_INK_SOFT),
-                        );
-                    });
-                });
-
-                draw_stone_divider(ui);
-
-                // Game folder detection + picker
-                if !self.detected.is_empty() {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new("STEAM:")
-                                .font(font_micro(11.0))
-                                .color(TASTE_INK_SOFT),
-                        );
-                        let current_label = self
-                            .detected
-                            .get(self.selected_detected_idx)
-                            .map(|d| format!("{} ({})", d.path.display(), d.build_kind.label()))
-                            .unwrap_or_default();
-
-                        egui::ComboBox::from_id_salt("detected_installs")
-                            .selected_text(current_label)
-                            .width((ui.available_width() - 82.0).max(160.0))
-                            .show_ui(ui, |ui| {
-                                for (idx, item) in self.detected.clone().into_iter().enumerate() {
-                                    let label = format!(
-                                        "{} ({})",
-                                        item.path.display(),
-                                        item.build_kind.label()
-                                    );
-                                    if ui
-                                        .selectable_value(&mut self.selected_detected_idx, idx, label)
-                                        .clicked()
-                                    {
-                                        self.game_dir_text = item.path.display().to_string();
-                                        self.trigger_inspect(Some(ctx));
-                                    }
-                                }
-                            });
-
-                        if ui.add_enabled(!self.busy, egui::Button::new("Scan")).clicked() {
-                            self.trigger_rescan();
-                        }
-                    });
-                }
-
-                ui.horizontal(|ui| {
-                    let edit = ui.add_enabled(
-                        !self.busy,
-                        egui::TextEdit::singleline(&mut self.game_dir_text)
-                            .desired_width((ui.available_width() - 166.0).max(180.0))
-                            .font(font_pixel(15.0))
-                            .hint_text("/path/to/Steam/steamapps/common/Undertale"),
+                    ui.label(
+                        egui::RichText::new(platform_tag)
+                            .font(font_micro(11.0))
+                            .color(TASTE_INK_SOFT),
                     );
-                    if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                        self.trigger_inspect(Some(ctx));
-                    }
-                    if ui
-                        .add_enabled(!self.busy, egui::Button::new("Browse"))
-                        .clicked()
-                    {
-                        self.trigger_pick_folder(ctx);
-                    }
-                    if ui
-                        .add_enabled(!self.busy, egui::Button::new("Check"))
-                        .clicked()
-                    {
-                        self.trigger_inspect(Some(ctx));
-                    }
                 });
+                draw_stone_divider(ui);
+            });
 
-                // 4px white Undertale dialog status frame
+        egui::TopBottomPanel::bottom("footer")
+            .show_separator_line(false)
+            .frame(
                 egui::Frame::none()
                     .fill(TASTE_GROUND)
-                    .stroke(Stroke::new(4.0_f32, TASTE_INK))
-                    .rounding(Rounding::ZERO)
-                    .inner_margin(egui::Margin::symmetric(16.0, 14.0))
+                    .inner_margin(egui::Margin {
+                        left: 20.0,
+                        right: 20.0,
+                        top: 4.0,
+                        bottom: 10.0,
+                    }),
+            )
+            .show(ctx, |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                draw_dark_rule(ui);
+                ui.vertical_centered(|ui| {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new("NO BLUR · 0PX CORNERS · UNDERTALE QOL INSTALLER")
+                                .font(font_micro(10.0))
+                                .color(TASTE_INK_SOFT),
+                        )
+                        .wrap(),
+                    );
+                });
+            });
+
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::none()
+                    .fill(TASTE_GROUND)
+                    .inner_margin(egui::Margin::symmetric(20.0, 10.0)),
+            )
+            .show(ctx, |ui| {
+                let outer_w = ui.available_width();
+                let row_w = (outer_w - 14.0).max(200.0);
+
+                egui::ScrollArea::vertical()
+                    .id_salt("main_scroll")
+                    .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.set_min_width(ui.available_width());
-                        if self.busy {
-                            ui.horizontal(|ui| {
-                                ui.spinner();
-                                ui.label(
-                                    egui::RichText::new("* Working...")
-                                        .font(font_pixel(17.0))
-                                        .color(TASTE_ACCENT),
+                        ui.set_width(row_w);
+                        ui.set_max_width(row_w);
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                        ui.spacing_mut().item_spacing.y = 10.0;
+
+                        // Multi-install selector (shown when more than one Steam library/depot is detected)
+                        if self.detected.len() > 1 {
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(row_w, 30.0),
+                                Layout::left_to_right(Align::Center),
+                                |ui| {
+                                    ui.label(
+                                        egui::RichText::new("STEAM:")
+                                            .font(font_micro(11.0))
+                                            .color(TASTE_INK_SOFT),
+                                    );
+                                    let current_label = self
+                                        .detected
+                                        .get(self.selected_detected_idx)
+                                        .map(|d| {
+                                            format!(
+                                                "{} ({})",
+                                                d.path.display(),
+                                                d.build_kind.label()
+                                            )
+                                        })
+                                        .unwrap_or_default();
+
+                                    egui::ComboBox::from_id_salt("detected_installs")
+                                        .selected_text(current_label)
+                                        .truncate()
+                                        .width((ui.available_width() - 4.0).max(120.0))
+                                        .show_ui(ui, |ui| {
+                                            for (idx, item) in
+                                                self.detected.clone().into_iter().enumerate()
+                                            {
+                                                let label = format!(
+                                                    "{} ({})",
+                                                    item.path.display(),
+                                                    item.build_kind.label()
+                                                );
+                                                if ui
+                                                    .selectable_value(
+                                                        &mut self.selected_detected_idx,
+                                                        idx,
+                                                        label,
+                                                    )
+                                                    .clicked()
+                                                {
+                                                    self.game_dir_text =
+                                                        item.path.display().to_string();
+                                                    self.trigger_inspect(Some(ctx));
+                                                }
+                                            }
+                                        });
+                                },
+                            );
+                        }
+
+                        // Game folder input + fixed right-hand action buttons
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(row_w, 34.0),
+                            Layout::right_to_left(Align::Center),
+                            |ui| {
+                                if ui
+                                    .add_enabled(!self.busy, egui::Button::new("Check"))
+                                    .clicked()
+                                {
+                                    self.trigger_inspect(Some(ctx));
+                                }
+                                if ui
+                                    .add_enabled(!self.busy, egui::Button::new("Scan"))
+                                    .clicked()
+                                {
+                                    self.trigger_rescan();
+                                }
+                                if ui
+                                    .add_enabled(!self.busy, egui::Button::new("Browse"))
+                                    .clicked()
+                                {
+                                    self.trigger_pick_folder(ctx);
+                                }
+                                let edit_w = (ui.available_width() - 4.0).max(80.0);
+                                let edit = ui.add_enabled(
+                                    !self.busy,
+                                    egui::TextEdit::singleline(&mut self.game_dir_text)
+                                        .desired_width(edit_w)
+                                        .clip_text(true)
+                                        .font(font_pixel(15.0))
+                                        .hint_text("/path/to/Steam/steamapps/common/Undertale"),
                                 );
+                                if edit.lost_focus()
+                                    && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                {
+                                    self.trigger_inspect(Some(ctx));
+                                }
+                            },
+                        );
+
+                        // 4px white Undertale dialog status frame constrained inside row_w
+                        let box_inner_w = (row_w - 40.0).max(160.0);
+                        ui.allocate_ui(Vec2::new(row_w, 0.0), |ui| {
+                            egui::Frame::none()
+                                .fill(TASTE_GROUND)
+                                .stroke(Stroke::new(4.0_f32, TASTE_INK))
+                                .rounding(Rounding::ZERO)
+                                .inner_margin(egui::Margin::symmetric(16.0, 14.0))
+                                .show(ui, |ui| {
+                                    ui.set_width(box_inner_w);
+                                    ui.set_max_width(box_inner_w);
+                                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+
+                                    if self.busy {
+                                        ui.horizontal(|ui| {
+                                            ui.spinner();
+                                            ui.label(
+                                                egui::RichText::new("* Working...")
+                                                    .font(font_pixel(17.0))
+                                                    .color(TASTE_ACCENT),
+                                            );
+                                        });
+                                    } else if let Some(insp) = &self.inspection {
+                                        let (tag_label, tag_color, line, note) = match insp.state {
+                                            InstallState::VanillaReady => (
+                                                "READY",
+                                                TASTE_OK,
+                                                "* Vanilla data.win v1.08 verified. Ready to patch.",
+                                                "Original file will be copied to data.win.vanilla.bak before patching.",
+                                            ),
+                                            InstallState::ModInstalled => (
+                                                "PATCHED",
+                                                TASTE_ACCENT,
+                                                "* Undertale QoL Mod is active and verified.",
+                                                "Patched data.win matches this release manifest.",
+                                            ),
+                                            InstallState::ModifiedWithVanillaBackup => (
+                                                "BACKUP FOUND",
+                                                TASTE_ACCENT,
+                                                "* Modified data.win detected alongside a vanilla backup.",
+                                                "Choose Reinstall or Restore Vanilla below.",
+                                            ),
+                                            InstallState::LinuxNativeDepot => (
+                                                "WRONG DEPOT",
+                                                TASTE_CURSOR,
+                                                "* Native Linux game.unx depot detected.",
+                                                "In Steam: Undertale -> Properties -> Compatibility -> Force Proton to install Windows data.win.",
+                                            ),
+                                            InstallState::UnknownDataWin => (
+                                                "UNRECOGNIZED",
+                                                TASTE_CURSOR,
+                                                "* data.win does not match vanilla PC Steam v1.08.",
+                                                "Verify game files in Steam before installing.",
+                                            ),
+                                            InstallState::MissingDataWin => (
+                                                "MISSING",
+                                                TASTE_CURSOR,
+                                                "* data.win was not found in the selected folder.",
+                                                "Pick your Undertale installation directory above.",
+                                            ),
+                                        };
+
+                                        ui.horizontal_wrapped(|ui| {
+                                            draw_status_tag(ui, tag_label, tag_color);
+                                            if let Some(hash) = &insp.data_win_sha256 {
+                                                ui.label(
+                                                    egui::RichText::new(format!(
+                                                        "SHA256 {}",
+                                                        &hash[..16]
+                                                    ))
+                                                    .font(font_micro(10.0))
+                                                    .color(TASTE_INK_SOFT),
+                                                );
+                                            }
+                                            if let Some(bak) = &insp.backup_path {
+                                                let bak_name = bak
+                                                    .file_name()
+                                                    .and_then(|n| n.to_str())
+                                                    .unwrap_or("present");
+                                                ui.label(
+                                                    egui::RichText::new(format!(
+                                                        "· BACKUP {bak_name}"
+                                                    ))
+                                                    .font(font_micro(10.0))
+                                                    .color(TASTE_OK),
+                                                );
+                                            }
+                                        });
+
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(line)
+                                                    .font(font_pixel_bold(17.0))
+                                                    .color(tag_color),
+                                            )
+                                            .wrap(),
+                                        );
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(note)
+                                                    .font(font_pixel(14.0))
+                                                    .color(TASTE_INK_SOFT),
+                                            )
+                                            .wrap(),
+                                        );
+                                    } else {
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(
+                                                    "* Select an Undertale folder to begin.",
+                                                )
+                                                .font(font_pixel(16.0))
+                                                .color(TASTE_INK_SOFT),
+                                            )
+                                            .wrap(),
+                                        );
+                                    }
+
+                                    if let Some(err) = &self.last_error {
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(format!("* ERROR: {err}"))
+                                                    .font(font_pixel(14.0))
+                                                    .color(TASTE_CURSOR),
+                                            )
+                                            .wrap(),
+                                        );
+                                    }
+                                });
+                        });
+
+                        // Mode selector (wraps cleanly on narrow windows)
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = 16.0;
+                            if mode_choice_button(
+                                ui,
+                                "Direct Patch",
+                                self.mode == InstallMode::DirectPatch,
+                            )
+                            .clicked()
+                            {
+                                self.mode = InstallMode::DirectPatch;
+                            }
+                            if mode_choice_button(
+                                ui,
+                                "GMLoader Overlay",
+                                self.mode == InstallMode::GmloaderOverlay,
+                            )
+                            .clicked()
+                            {
+                                self.mode = InstallMode::GmloaderOverlay;
+                            }
+                        });
+
+                        let payload_hint = match self.mode {
+                            InstallMode::DirectPatch => {
+                                patch_available_hint(self.custom_patch_path.as_deref())
+                            }
+                            InstallMode::GmloaderOverlay => {
+                                gmloader_zip_available_hint(self.custom_zip_path.as_deref())
+                            }
+                        };
+
+                        match self.mode {
+                            InstallMode::DirectPatch => {
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(
+                                            "* Patches data.win directly in Rust (no Wine or GMLoader needed on Linux/macOS).",
+                                        )
+                                        .font(font_pixel(14.0))
+                                        .color(TASTE_INK_SOFT),
+                                    )
+                                    .wrap(),
+                                );
+                            }
+                            InstallMode::GmloaderOverlay => {
+                                ui.checkbox(
+                                    &mut self.set_autogamestart_false,
+                                    "Set AutoGameStart=false in GMLoader.ini (recommended on Linux/Steam Deck)",
+                                );
+                            }
+                        }
+
+                        if let Some(hint) = &payload_hint {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(format!("* {hint}"))
+                                        .font(font_pixel(14.0))
+                                        .color(TASTE_OK),
+                                )
+                                .wrap(),
+                            );
+                        } else {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(
+                                        "* No bundled payload found; open Advanced options to select an external .bsdiff or .zip.",
+                                    )
+                                    .font(font_pixel(14.0))
+                                    .color(TASTE_ACCENT),
+                                )
+                                .wrap(),
+                            );
+                        }
+
+                        ui.collapsing("Advanced options", |ui| {
+                            if self.mode == InstallMode::DirectPatch {
+                                ui.checkbox(
+                                    &mut self.force_reinstall,
+                                    "Reinstall / re-patch using verified vanilla backup",
+                                );
+                                ui.horizontal_wrapped(|ui| {
+                                    let label = self
+                                        .custom_patch_path
+                                        .as_ref()
+                                        .map(|p| p.display().to_string())
+                                        .unwrap_or_else(|| {
+                                            "(using embedded/default patch)".to_string()
+                                        });
+                                    if ui
+                                        .add_enabled(
+                                            !self.busy,
+                                            egui::Button::new("Choose .bsdiff..."),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.trigger_pick_patch(ctx);
+                                    }
+                                    if self.custom_patch_path.is_some()
+                                        && ui.button("Clear").clicked()
+                                    {
+                                        self.custom_patch_path = None;
+                                    }
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(label)
+                                                .font(font_pixel(13.0))
+                                                .color(TASTE_INK_SOFT),
+                                        )
+                                        .wrap(),
+                                    );
+                                });
+                            } else {
+                                ui.horizontal_wrapped(|ui| {
+                                    let label = self
+                                        .custom_zip_path
+                                        .as_ref()
+                                        .map(|p| p.display().to_string())
+                                        .unwrap_or_else(|| {
+                                            "(using embedded/default GMLoader zip)".to_string()
+                                        });
+                                    if ui
+                                        .add_enabled(!self.busy, egui::Button::new("Choose .zip..."))
+                                        .clicked()
+                                    {
+                                        self.trigger_pick_zip(ctx);
+                                    }
+                                    if self.custom_zip_path.is_some()
+                                        && ui.button("Clear").clicked()
+                                    {
+                                        self.custom_zip_path = None;
+                                    }
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(label)
+                                                .font(font_pixel(13.0))
+                                                .color(TASTE_INK_SOFT),
+                                        )
+                                        .wrap(),
+                                    );
+                                });
+                            }
+                        });
+
+                        // Primary action row
+                        let can_install = !self.busy
+                            && payload_hint.is_some()
+                            && !self.game_dir_text.trim().is_empty()
+                            && self.inspection.as_ref().is_some_and(|i| match self.mode {
+                                InstallMode::DirectPatch => matches!(
+                                    i.state,
+                                    InstallState::VanillaReady
+                                        | InstallState::ModifiedWithVanillaBackup
+                                        | InstallState::ModInstalled
+                                ),
+                                InstallMode::GmloaderOverlay => true,
                             });
-                        } else if let Some(insp) = &self.inspection {
-                            let (tag_label, tag_color, line, note) = match insp.state {
-                                InstallState::VanillaReady => (
-                                    "READY",
-                                    TASTE_OK,
-                                    "* Vanilla data.win v1.08 verified. Ready to patch.",
-                                    "Original file will be copied to data.win.vanilla.bak before patching.",
-                                ),
-                                InstallState::ModInstalled => (
-                                    "PATCHED",
-                                    TASTE_ACCENT,
-                                    "* Undertale QoL Mod is active and verified.",
-                                    "Patched data.win matches this release manifest.",
-                                ),
-                                InstallState::ModifiedWithVanillaBackup => (
-                                    "BACKUP FOUND",
-                                    TASTE_ACCENT,
-                                    "* Modified data.win detected alongside a vanilla backup.",
-                                    "Choose Reinstall or Restore Vanilla below.",
-                                ),
-                                InstallState::LinuxNativeDepot => (
-                                    "WRONG DEPOT",
-                                    TASTE_CURSOR,
-                                    "* Native Linux game.unx depot detected.",
-                                    "In Steam: Undertale -> Properties -> Compatibility -> Force Proton to install Windows data.win.",
-                                ),
-                                InstallState::UnknownDataWin => (
-                                    "UNRECOGNIZED",
-                                    TASTE_CURSOR,
-                                    "* data.win does not match vanilla PC Steam v1.08.",
-                                    "Verify game files in Steam before installing.",
-                                ),
-                                InstallState::MissingDataWin => (
-                                    "MISSING",
-                                    TASTE_CURSOR,
-                                    "* data.win was not found in the selected folder.",
-                                    "Pick your Undertale installation directory above.",
-                                ),
+
+                        let can_uninstall = !self.busy
+                            && self
+                                .inspection
+                                .as_ref()
+                                .is_some_and(|i| i.backup_path.is_some());
+
+                        let install_label =
+                            match (self.mode, self.inspection.as_ref().map(|i| i.state)) {
+                                (InstallMode::DirectPatch, Some(InstallState::ModInstalled)) => {
+                                    "Reinstall Mod"
+                                }
+                                (InstallMode::DirectPatch, _) => "Install Mod",
+                                (InstallMode::GmloaderOverlay, _) => "Extract Overlay",
                             };
 
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    egui::RichText::new(line)
-                                        .font(font_pixel_bold(17.0))
-                                        .color(tag_color),
-                                );
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    draw_status_tag(ui, tag_label, tag_color);
-                                });
-                            });
-                            ui.label(
-                                egui::RichText::new(note)
-                                    .font(font_pixel(14.0))
-                                    .color(TASTE_INK_SOFT),
-                            );
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = 14.0;
+                            if primary_button(ui, install_label, can_install).clicked() {
+                                if self
+                                    .inspection
+                                    .as_ref()
+                                    .is_some_and(|i| i.state == InstallState::ModInstalled)
+                                {
+                                    self.force_reinstall = true;
+                                }
+                                self.trigger_install(ctx);
+                            }
 
-                            if insp.data_win_sha256.is_some() || insp.backup_path.is_some() {
-                                ui.horizontal(|ui| {
-                                    if let Some(hash) = &insp.data_win_sha256 {
+                            if secondary_button(ui, "Restore Vanilla", can_uninstall).clicked() {
+                                self.trigger_uninstall(ctx);
+                            }
+                        });
+
+                        // Save & config path row with fixed right-aligned Copy button
+                        if let Some(save_dir) = self.current_save_dir() {
+                            let path_str = save_dir.display().to_string();
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(row_w, 26.0),
+                                Layout::right_to_left(Align::Center),
+                                |ui| {
+                                    if ui.small_button("Copy").clicked() {
+                                        ctx.copy_text(path_str.clone());
+                                        self.logs.push(
+                                            "Copied save folder path to clipboard.".to_string(),
+                                        );
+                                    }
+                                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                                         ui.label(
-                                            egui::RichText::new(format!("SHA256 {}", &hash[..16]))
+                                            egui::RichText::new("SAVES:")
                                                 .font(font_micro(10.0))
                                                 .color(TASTE_INK_SOFT),
                                         );
-                                    }
-                                    if let Some(bak) = &insp.backup_path {
-                                        let bak_name = bak
-                                            .file_name()
-                                            .and_then(|n| n.to_str())
-                                            .unwrap_or("present");
-                                        ui.label(
-                                            egui::RichText::new(format!("· BACKUP {bak_name}"))
-                                                .font(font_micro(10.0))
-                                                .color(TASTE_OK),
-                                        );
-                                    }
-                                });
-                            }
-                        } else {
-                            ui.label(
-                                egui::RichText::new("* Select an Undertale folder to begin.")
-                                    .font(font_pixel(16.0))
-                                    .color(TASTE_INK_SOFT),
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(&path_str)
+                                                    .font(font_pixel(13.0))
+                                                    .color(TASTE_INK),
+                                            )
+                                            .truncate(),
+                                        )
+                                        .on_hover_text(&path_str);
+                                    });
+                                },
                             );
                         }
 
-                        if let Some(err) = &self.last_error {
-                            ui.label(
-                                egui::RichText::new(format!("* ERROR: {err}"))
-                                    .font(font_pixel(14.0))
-                                    .color(TASTE_CURSOR),
-                            );
-                        }
-                    });
-
-                // Mode selector (classic Undertale horizontal choice row)
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 20.0;
-                    if mode_choice_button(
-                        ui,
-                        "Direct Patch",
-                        self.mode == InstallMode::DirectPatch,
-                    )
-                    .clicked()
-                    {
-                        self.mode = InstallMode::DirectPatch;
-                    }
-                    if mode_choice_button(
-                        ui,
-                        "GMLoader Overlay",
-                        self.mode == InstallMode::GmloaderOverlay,
-                    )
-                    .clicked()
-                    {
-                        self.mode = InstallMode::GmloaderOverlay;
-                    }
-                });
-
-                let payload_hint = match self.mode {
-                    InstallMode::DirectPatch => {
-                        patch_available_hint(self.custom_patch_path.as_deref())
-                    }
-                    InstallMode::GmloaderOverlay => {
-                        gmloader_zip_available_hint(self.custom_zip_path.as_deref())
-                    }
-                };
-
-                match self.mode {
-                    InstallMode::DirectPatch => {
-                        ui.label(
-                            egui::RichText::new(
-                                "* Patches data.win directly in Rust (no Wine or GMLoader needed on Linux/macOS).",
-                            )
-                            .font(font_pixel(14.0))
-                            .color(TASTE_INK_SOFT),
-                        );
-                    }
-                    InstallMode::GmloaderOverlay => {
-                        ui.checkbox(
-                            &mut self.set_autogamestart_false,
-                            "Set AutoGameStart=false in GMLoader.ini (recommended on Linux/Steam Deck)",
-                        );
-                    }
-                }
-
-                if let Some(hint) = &payload_hint {
-                    ui.label(
-                        egui::RichText::new(format!("* {hint}"))
-                            .font(font_pixel(14.0))
-                            .color(TASTE_OK),
-                    );
-                } else {
-                    ui.label(
-                        egui::RichText::new(
-                            "* No bundled payload found; open Advanced options to select an external .bsdiff or .zip.",
-                        )
-                        .font(font_pixel(14.0))
-                        .color(TASTE_ACCENT),
-                    );
-                }
-
-                ui.collapsing("Advanced options", |ui| {
-                    if self.mode == InstallMode::DirectPatch {
-                        ui.checkbox(
-                            &mut self.force_reinstall,
-                            "Reinstall / re-patch using verified vanilla backup",
-                        );
-                        ui.horizontal(|ui| {
-                            let label = self
-                                .custom_patch_path
-                                .as_ref()
-                                .map(|p| p.display().to_string())
-                                .unwrap_or_else(|| "(using embedded/default patch)".to_string());
-                            if ui
-                                .add_enabled(!self.busy, egui::Button::new("Choose .bsdiff..."))
-                                .clicked()
-                            {
-                                self.trigger_pick_patch(ctx);
-                            }
-                            if self.custom_patch_path.is_some() && ui.button("Clear").clicked() {
-                                self.custom_patch_path = None;
-                            }
-                            ui.label(
-                                egui::RichText::new(label)
-                                    .font(font_pixel(13.0))
-                                    .color(TASTE_INK_SOFT),
-                            );
-                        });
-                    } else {
-                        ui.horizontal(|ui| {
-                            let label = self
-                                .custom_zip_path
-                                .as_ref()
-                                .map(|p| p.display().to_string())
-                                .unwrap_or_else(|| {
-                                    "(using embedded/default GMLoader zip)".to_string()
-                                });
-                            if ui
-                                .add_enabled(!self.busy, egui::Button::new("Choose .zip..."))
-                                .clicked()
-                            {
-                                self.trigger_pick_zip(ctx);
-                            }
-                            if self.custom_zip_path.is_some() && ui.button("Clear").clicked() {
-                                self.custom_zip_path = None;
-                            }
-                            ui.label(
-                                egui::RichText::new(label)
-                                    .font(font_pixel(13.0))
-                                    .color(TASTE_INK_SOFT),
-                            );
-                        });
-                    }
-                });
-
-                // Primary action row
-                let can_install = !self.busy
-                    && payload_hint.is_some()
-                    && !self.game_dir_text.trim().is_empty()
-                    && self.inspection.as_ref().is_some_and(|i| match self.mode {
-                        InstallMode::DirectPatch => matches!(
-                            i.state,
-                            InstallState::VanillaReady
-                                | InstallState::ModifiedWithVanillaBackup
-                                | InstallState::ModInstalled
-                        ),
-                        InstallMode::GmloaderOverlay => true,
-                    });
-
-                let can_uninstall = !self.busy
-                    && self
-                        .inspection
-                        .as_ref()
-                        .is_some_and(|i| i.backup_path.is_some());
-
-                let install_label = match (self.mode, self.inspection.as_ref().map(|i| i.state)) {
-                    (InstallMode::DirectPatch, Some(InstallState::ModInstalled)) => "Reinstall Mod",
-                    (InstallMode::DirectPatch, _) => "Install Mod",
-                    (InstallMode::GmloaderOverlay, _) => "Extract Overlay",
-                };
-
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 14.0;
-                    if primary_button(ui, install_label, can_install).clicked() {
-                        if self
-                            .inspection
-                            .as_ref()
-                            .is_some_and(|i| i.state == InstallState::ModInstalled)
-                        {
-                            self.force_reinstall = true;
-                        }
-                        self.trigger_install(ctx);
-                    }
-
-                    if secondary_button(ui, "Restore Vanilla", can_uninstall).clicked() {
-                        self.trigger_uninstall(ctx);
-                    }
-                });
-
-                if let Some(save_dir) = self.current_save_dir() {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new("SAVES:")
-                                .font(font_micro(10.0))
-                                .color(TASTE_INK_SOFT),
-                        );
-                        let path_str = save_dir.display().to_string();
+                        #[cfg(target_os = "linux")]
                         ui.add(
                             egui::Label::new(
-                                egui::RichText::new(&path_str)
-                                    .font(font_pixel(13.0))
-                                    .color(TASTE_INK),
+                                egui::RichText::new(
+                                    "* Steam Deck / Linux: with Steam Input active, AUTO selects Xbox prompts; choose your controller in the in-game PROMPTS menu or disable Steam Input.",
+                                )
+                                .font(font_pixel(13.0))
+                                .color(TASTE_INK_SOFT),
                             )
-                            .truncate(),
+                            .wrap(),
                         );
-                        if ui.small_button("Copy").clicked() {
-                            ctx.copy_text(path_str);
-                            self.logs
-                                .push("Copied save folder path to clipboard.".to_string());
-                        }
+
+                        draw_dark_rule(ui);
+
+                        egui::ScrollArea::vertical()
+                            .id_salt("log_scroll")
+                            .max_height(105.0)
+                            .stick_to_bottom(true)
+                            .show(ui, |ui| {
+                                ui.set_width((row_w - 14.0).max(160.0));
+                                for line in &self.logs {
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(format!("* {line}"))
+                                                .font(font_pixel(14.0))
+                                                .color(TASTE_INK_SOFT),
+                                        )
+                                        .wrap(),
+                                    );
+                                }
+                            });
                     });
-                }
-
-                #[cfg(target_os = "linux")]
-                ui.label(
-                    egui::RichText::new(
-                        "* Steam Deck / Linux: with Steam Input active, AUTO selects Xbox prompts; choose your controller in the in-game PROMPTS menu or disable Steam Input.",
-                    )
-                    .font(font_pixel(13.0))
-                    .color(TASTE_INK_SOFT),
-                );
-
-                draw_dark_rule(ui);
-
-                egui::ScrollArea::vertical()
-                    .max_height(105.0)
-                    .stick_to_bottom(true)
-                    .show(ui, |ui| {
-                        for line in &self.logs {
-                            ui.label(
-                                egui::RichText::new(format!("* {line}"))
-                                    .font(font_pixel(14.0))
-                                    .color(TASTE_INK_SOFT),
-                            );
-                        }
-                    });
-
-                ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                    ui.label(
-                        egui::RichText::new("NO BLUR · 0PX CORNERS · UNDERTALE QOL INSTALLER")
-                            .font(font_micro(10.0))
-                            .color(TASTE_INK_SOFT),
-                    );
-                });
             });
     }
 }
@@ -1167,8 +1300,8 @@ impl eframe::App for InstallerApp {
 pub fn run_gui(initial_game_dir: Option<PathBuf>) -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([660.0, 620.0])
-            .with_min_inner_size([560.0, 520.0])
+            .with_inner_size([660.0, 600.0])
+            .with_min_inner_size([460.0, 420.0])
             .with_icon(Arc::new(make_heart_window_icon()))
             .with_title("Undertale QoL Mod Installer"),
         ..Default::default()
