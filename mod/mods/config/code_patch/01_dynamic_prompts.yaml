@@ -426,7 +426,7 @@ gml_Object_obj_settingsmenu_Draw_0:
       {
           if (menu_engage == 1 || keyboard_check_pressed(vk_right))
           {
-              global.screen_border_id = (global.screen_border_id + 1) % 11;
+              global.screen_border_id = mod_border_next(global.screen_border_id, 1);
               global.screen_border_state = 0;
               global.screen_border_dynamic_fade_id = 0;
               global.screen_border_dynamic_fade_level = 0;
@@ -436,7 +436,7 @@ gml_Object_obj_settingsmenu_Draw_0:
           }
           else if (keyboard_check_pressed(vk_left))
           {
-              global.screen_border_id = (global.screen_border_id + 10) % 11;
+              global.screen_border_id = mod_border_next(global.screen_border_id, -1);
               global.screen_border_state = 0;
               global.screen_border_dynamic_fade_id = 0;
               global.screen_border_dynamic_fade_level = 0;

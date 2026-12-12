@@ -50,6 +50,8 @@ global.mod_quicksave_toast_timer = 0;
 global.mod_ach_cursor = 0;
 global.mod_ach_scroll = 0;
 
+mod_console_text_init();
+
 if (ossafe_file_exists("config.ini"))
 {
     ossafe_ini_open("config.ini");

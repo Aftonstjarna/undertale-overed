@@ -1,0 +1,968 @@
+gml_Object_obj_doorXmusicfade_Other_19:
+  - type: findreplacetrim
+    find: |-
+      global.entrance = 24;
+      global.interact = 3;
+      instance_create(0, 0, obj_unfader);
+    code: |-
+      if (room == room_tundra_sanshouse)
+      {
+          if (!instance_exists(obj_mod_shrine_picker))
+              instance_create(0, 0, obj_mod_shrine_picker);
+          exit;
+      }
+      global.entrance = 24;
+      global.interact = 3;
+      instance_create(0, 0, obj_unfader);
+
+gml_Object_obj_doorXmusicfade_Alarm_2:
+  - type: append
+    code: |-
+      if (room == room_dogshrine_ruined)
+          room_goto(room_tundra_sanshouse);
+      if (room == room_dogshrine_xbox)
+          room_goto(room_tundra_sanshouse);
+
+gml_Script_scr_dogcheck:
+  - type: findreplacetrim
+    find: |-
+      if (dogcheck == 0)
+    code: |-
+      if (global.currentroom == room_dogshrine || global.currentroom == room_dogshrine_ruined || global.currentroom == room_dogshrine_mewmew || global.currentroom == room_dogshrine_xbox)
+          dogcheck = 1;
+      if (dogcheck == 0)
+
+gml_Script_SCR_TEXT:
+  - type: findreplacetrim
+    find: |-
+      case 9999:
+    code: |-
+          case 965:
+              global.msg[0] = scr_ctext("SCR_TEXT_mewmew_2");
+              global.msg[1] = scr_ctext("SCR_TEXT_mewmew_3");
+              global.msg[2] = " ";
+              if (global.tempvalue[14] == 1)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_mewmew_6");
+                  with (obj_mewmew_npc)
+                  {
+                      con = 1;
+                  }
+              }
+              break;
+          case 966:
+              if (global.choice == 0)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_mewmew_4");
+                  with (obj_mewmew_npc)
+                  {
+                      con = 1;
+                  }
+              }
+              else
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_mewmew_5");
+              }
+              break;
+          case 970:
+              global.msg[0] = scr_ctext("SCR_TEXT_xbox_0");
+              global.msg[1] = " ";
+              break;
+          case 971:
+              if (global.choice == 0)
+              {
+                  if (global.gold >= 25 && doak == 0)
+                  {
+                      if (global.flag[298] < 2500)
+                      {
+                          global.flag[298] += 5;
+                          if (global.flag[298] >= 2500)
+                          {
+                              global.flag[298] = 2500;
+                          }
+                          global.gold -= 25;
+                          doak = 1;
+                          snd_play(snd_item);
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_1");
+                      }
+                      else
+                      {
+                          doak = 1;
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_2");
+                          global.msg[1] = scr_ctext("SCR_TEXT_xbox_3");
+                      }
+                  }
+                  if (doak == 0)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_4");
+                      doak = 1;
+                  }
+              }
+              if (global.choice == 1)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_xbox_5");
+              }
+              break;
+          case 972:
+              if (global.flag[297] >= 3)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_xbox_6");
+                  global.msg[1] = scr_ctext("SCR_TEXT_xbox_7");
+                  if (obj_inuslot.dognumber == -2)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_8");
+                  }
+                  if (obj_inuslot.dognumber == 3)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_9");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_10");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_11");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_12");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_13");
+                  }
+                  if (obj_inuslot.dognumber == 7)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_14");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_15");
+                  }
+                  if (obj_inuslot.dognumber == 8)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_16");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_17");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_18");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_19");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_20");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_21");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_22");
+                      global.msg[7] = scr_ctext("SCR_TEXT_xbox_23");
+                  }
+                  if (obj_inuslot.dognumber == 9)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_24");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_25");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_26");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_27");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_28");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_29");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_30");
+                      global.msg[7] = scr_ctext("SCR_TEXT_xbox_31");
+                  }
+                  if (obj_inuslot.dognumber == 10)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_32");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_33");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_34");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_35");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_36");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_37");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_38");
+                  }
+                  if (obj_inuslot.dognumber == 11)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_39");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_40");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_41");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_42");
+                  }
+                  if (obj_inuslot.dognumber == 12)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_43");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_44");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_45");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_46");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_47");
+                  }
+                  if (obj_inuslot.dognumber == 13)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_48");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_49");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_50");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_51");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_52");
+                  }
+                  if (obj_inuslot.dognumber == 14)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_53");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_54");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_55");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_56");
+                  }
+                  if (obj_inuslot.dognumber == 15)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_57");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_58");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_59");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_60");
+                  }
+                  if (instance_count >= 150)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_61");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_62");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_63");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_64");
+                  }
+                  if (instance_count >= 500)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_65");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_66");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_67");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_68");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_69");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_70");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_71");
+                  }
+                  if (instance_count >= 1000)
+                  {
+                      if (global.flag[297] < 3.1)
+                      {
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_72");
+                          global.msg[1] = scr_ctext("SCR_TEXT_xbox_73");
+                          global.msg[2] = scr_ctext("SCR_TEXT_xbox_74");
+                          global.msg[3] = scr_ctext("SCR_TEXT_xbox_75");
+                          global.msg[4] = scr_ctext("SCR_TEXT_xbox_76");
+                          global.msg[5] = scr_ctext("SCR_TEXT_xbox_77");
+                          global.msg[6] = scr_ctext("SCR_TEXT_xbox_78");
+                          global.msg[7] = scr_ctext("SCR_TEXT_xbox_79");
+                          global.msg[8] = scr_ctext("SCR_TEXT_xbox_80");
+                          global.msg[9] = scr_ctext("SCR_TEXT_xbox_81");
+                          global.msg[10] = scr_ctext("SCR_TEXT_xbox_82");
+                          global.msg[11] = scr_ctext("SCR_TEXT_xbox_83");
+                          global.msg[12] = scr_ctext("SCR_TEXT_xbox_84");
+                          global.msg[13] = scr_ctext("SCR_TEXT_xbox_85");
+                      }
+                      else
+                      {
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_86");
+                          global.msg[1] = scr_ctext("SCR_TEXT_xbox_87");
+                          global.msg[2] = scr_ctext("SCR_TEXT_xbox_88");
+                          global.msg[3] = scr_ctext("SCR_TEXT_xbox_89");
+                          global.msg[4] = scr_ctext("SCR_TEXT_xbox_90");
+                      }
+                      if (global.flag[297] < 3.1)
+                      {
+                          global.flag[297] = 3.1;
+                      }
+                  }
+                  with (obj_inuslot)
+                  {
+                      dognumber = -2;
+                  }
+              }
+              if (global.flag[297] < 2)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_xbox_91");
+                  global.msg[1] = scr_ctext("SCR_TEXT_xbox_92");
+                  global.msg[2] = scr_ctext("SCR_TEXT_xbox_93");
+                  global.msg[3] = " ";
+              }
+              if (global.flag[297] == 2)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_xbox_94");
+                  global.msg[1] = scr_ctext("SCR_TEXT_xbox_95");
+                  global.msg[2] = scr_ctext("SCR_TEXT_xbox_96");
+                  global.msg[3] = scr_ctext("SCR_TEXT_xbox_97");
+                  global.flag[297] = 3;
+              }
+              break;
+          case 973:
+              if (global.choice == 0)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_xbox_98");
+                  global.msg[1] = scr_ctext("SCR_TEXT_xbox_99");
+                  global.msg[2] = scr_ctext("SCR_TEXT_xbox_100");
+                  global.msg[3] = scr_ctext("SCR_TEXT_xbox_101");
+                  if (global.flag[297] < 2)
+                  {
+                      global.flag[297] = 2;
+                  }
+              }
+              if (global.choice == 1)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_xbox_102");
+              }
+              break;
+          case 974:
+              if (global.flag[297] >= 4)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_xbox_103");
+                  if (obj_inuslot.dognumber == -2)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_104");
+                  }
+                  if (obj_inuslot.dognumber == -1)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_105");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_106");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_107");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_108");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_109");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_110");
+                  }
+                  if (obj_inuslot.dognumber == 3)
+                  {
+                      if (global.flag[297] == 4)
+                      {
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_111");
+                      }
+                      if (global.flag[297] == 5)
+                      {
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_112");
+                      }
+                  }
+                  if (obj_inuslot.dognumber == 7)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_113");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_114");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_115");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_116");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_117");
+                  }
+                  if (obj_inuslot.dognumber == 8)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_118");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_119");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_120");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_121");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_122");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_123");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_124");
+                      global.msg[7] = scr_ctext("SCR_TEXT_xbox_125");
+                  }
+                  if (obj_inuslot.dognumber == 9)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_126");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_127");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_128");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_129");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_130");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_131");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_132");
+                      global.msg[7] = scr_ctext("SCR_TEXT_xbox_133");
+                      global.msg[8] = scr_ctext("SCR_TEXT_xbox_134");
+                      global.msg[9] = scr_ctext("SCR_TEXT_xbox_135");
+                  }
+                  if (obj_inuslot.dognumber == 10)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_136");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_137");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_138");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_139");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_140");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_141");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_142");
+                      global.msg[7] = scr_ctext("SCR_TEXT_xbox_143");
+                  }
+                  if (obj_inuslot.dognumber == 11)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_144");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_145");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_146");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_147");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_148");
+                  }
+                  if (obj_inuslot.dognumber == 12)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_149");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_150");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_151");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_152");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_153");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_154");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_155");
+                  }
+                  if (obj_inuslot.dognumber == 13)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_156");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_157");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_158");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_159");
+                  }
+                  if (obj_inuslot.dognumber == 14)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_160");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_161");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_162");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_163");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_164");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_165");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_166");
+                      global.msg[7] = scr_ctext("SCR_TEXT_xbox_167");
+                      global.msg[8] = scr_ctext("SCR_TEXT_xbox_168");
+                      global.msg[9] = scr_ctext("SCR_TEXT_xbox_169");
+                      global.msg[10] = scr_ctext("SCR_TEXT_xbox_170");
+                      global.msg[11] = scr_ctext("SCR_TEXT_xbox_171");
+                  }
+                  if (obj_inuslot.dognumber == 15)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_172");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_173");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_174");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_175");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_176");
+                      global.msg[5] = scr_ctext("SCR_TEXT_xbox_177");
+                      global.msg[6] = scr_ctext("SCR_TEXT_xbox_178");
+                      global.msg[7] = scr_ctext("SCR_TEXT_xbox_179");
+                  }
+                  if (instance_count >= 150)
+                  {
+                      global.msg[0] = scr_ctext("SCR_TEXT_xbox_180");
+                      global.msg[1] = scr_ctext("SCR_TEXT_xbox_181");
+                      global.msg[2] = scr_ctext("SCR_TEXT_xbox_182");
+                      global.msg[3] = scr_ctext("SCR_TEXT_xbox_183");
+                      global.msg[4] = scr_ctext("SCR_TEXT_xbox_184");
+                  }
+                  if (instance_count >= 500 && instance_count < 1000)
+                  {
+                      if (obj_inuslot.mewmew_special == 0)
+                      {
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_185");
+                          global.msg[1] = scr_ctext("SCR_TEXT_xbox_186");
+                          global.msg[2] = scr_ctext("SCR_TEXT_xbox_187");
+                          global.msg[3] = scr_ctext("SCR_TEXT_xbox_188");
+                          global.msg[4] = scr_ctext("SCR_TEXT_xbox_189");
+                          global.msg[5] = scr_ctext("SCR_TEXT_xbox_190");
+                          global.msg[6] = scr_ctext("SCR_TEXT_xbox_191");
+                          global.msg[7] = scr_ctext("SCR_TEXT_xbox_192");
+                          global.msg[8] = scr_ctext("SCR_TEXT_xbox_193");
+                          with (obj_inuslot)
+                          {
+                              mewmew_special = 1;
+                          }
+                      }
+                      else
+                      {
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_194");
+                          global.msg[1] = scr_ctext("SCR_TEXT_xbox_195");
+                      }
+                  }
+                  if (instance_count >= 1000)
+                  {
+                      if (global.flag[297] < 6.1)
+                      {
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_196");
+                          global.msg[1] = scr_ctext("SCR_TEXT_xbox_197");
+                          global.msg[2] = scr_ctext("SCR_TEXT_xbox_198");
+                          global.msg[3] = scr_ctext("SCR_TEXT_xbox_199");
+                          global.msg[4] = scr_ctext("SCR_TEXT_xbox_200");
+                          global.msg[5] = scr_ctext("SCR_TEXT_xbox_201");
+                          global.msg[6] = scr_ctext("SCR_TEXT_xbox_202");
+                          global.msg[7] = scr_ctext("SCR_TEXT_xbox_203");
+                          global.msg[8] = scr_ctext("SCR_TEXT_xbox_204");
+                          global.msg[9] = scr_ctext("SCR_TEXT_xbox_205");
+                          global.msg[10] = scr_ctext("SCR_TEXT_xbox_206");
+                          global.msg[11] = scr_ctext("SCR_TEXT_xbox_207");
+                          global.msg[12] = scr_ctext("SCR_TEXT_xbox_208");
+                          global.msg[13] = scr_ctext("SCR_TEXT_xbox_209");
+                          global.msg[14] = scr_ctext("SCR_TEXT_xbox_210");
+                          global.msg[15] = scr_ctext("SCR_TEXT_xbox_211");
+                          global.msg[16] = scr_ctext("SCR_TEXT_xbox_212");
+                          global.msg[17] = scr_ctext("SCR_TEXT_xbox_213");
+                          global.msg[18] = scr_ctext("SCR_TEXT_xbox_214");
+                          global.msg[19] = scr_ctext("SCR_TEXT_xbox_215");
+                          global.msg[20] = scr_ctext("SCR_TEXT_xbox_216");
+                      }
+                      else
+                      {
+                          global.msg[0] = scr_ctext("SCR_TEXT_xbox_217");
+                          global.msg[1] = scr_ctext("SCR_TEXT_xbox_218");
+                          global.msg[2] = scr_ctext("SCR_TEXT_xbox_219");
+                      }
+                      if (global.flag[297] < 6.1)
+                      {
+                          global.flag[297] = 6.1;
+                      }
+                  }
+                  with (obj_inuslot)
+                  {
+                      dognumber = -2;
+                  }
+              }
+              if (global.flag[297] < 4)
+              {
+                  global.msg[0] = scr_ctext("SCR_TEXT_xbox_220");
+                  global.msg[1] = scr_ctext("SCR_TEXT_xbox_221");
+                  global.msg[2] = scr_ctext("SCR_TEXT_xbox_222");
+                  global.msg[3] = scr_ctext("SCR_TEXT_xbox_223");
+                  global.msg[4] = scr_ctext("SCR_TEXT_xbox_224");
+                  global.msg[5] = scr_ctext("SCR_TEXT_xbox_225");
+                  global.msg[6] = scr_ctext("SCR_TEXT_xbox_226");
+                  global.msg[7] = scr_ctext("SCR_TEXT_xbox_227");
+                  global.msg[8] = scr_ctext("SCR_TEXT_xbox_228");
+                  if (global.flag[297] < 2)
+                  {
+                      global.flag[297] = 5;
+                  }
+                  else
+                  {
+                      global.flag[297] = 4;
+                  }
+              }
+              break;
+          case 9999:
+
+gml_Script_scr_battlegroup:
+  - type: findreplacetrim
+    find: |-
+      case 93:
+          global.monstertype[0] = 66;
+    code: |-
+      case 141:
+          global.monstertype[0] = 77;
+          global.monstertype[1] = 0;
+          global.monstertype[2] = 0;
+          global.msc = 0;
+          global.battlelv = 0;
+          global.actfirst = 0;
+          global.extraintro = 0;
+          global.msg[0] = scr_ctext("scr_battlegroup_mewmew_1");
+          if (global.tempvalue[14] == 1)
+              global.msg[0] = scr_ctext("scr_battlegroup_mewmew_2");
+          global.monsterinstance[0] = instance_create(216, 40, obj_mewmew_boss);
+          break;
+      case 93:
+          global.monstertype[0] = 66;
+
+gml_Script_scr_monstersetup:
+  - type: findreplacetrim
+    find: |-
+      if (global.monstertype[myself] == 80)
+    code: |-
+      if (global.monstertype[myself] == 77)
+      {
+          global.monstername[myself] = scr_ctext("monstername_77");
+          global.monstermaxhp[myself] = 700;
+          global.monsterhp[myself] = 700;
+          global.monsteratk[myself] = 9;
+          global.monsterdef[myself] = 0;
+          global.xpreward[myself] = 0;
+          global.goldreward[myself] = 0;
+          global.itemrewardid = 0;
+          global.itemrewardchance = 0;
+      }
+      if (global.monstertype[myself] == 80)
+
+gml_Object_obj_clamgirl_Create_0:
+  - type: append
+    code: |-
+      asprite = spr_clamgirl_a;
+      bsprite = spr_clamgirl_b;
+      gcon = 0;
+      gtimer = 0;
+
+gml_Object_obj_clamgirl_Alarm_0:
+  - type: findreplacetrim
+    find: |-
+      if (global.flag[7] == 1)
+      {
+          if (global.flag[279] == 1)
+          {
+              global.msg[0] = scr_gettext("obj_clamgirl_102");
+              global.msg[1] = scr_gettext("obj_clamgirl_103");
+              global.msg[2] = scr_gettext("obj_clamgirl_104");
+              global.msg[3] = scr_gettext("obj_clamgirl_105");
+          }
+    code: |-
+      if (global.flag[7] == 1)
+      {
+          if (global.flag[279] == 1)
+          {
+              global.msg[0] = scr_gettext("obj_clamgirl_102");
+              global.msg[1] = scr_gettext("obj_clamgirl_103");
+              global.msg[2] = scr_gettext("obj_clamgirl_104");
+              global.msg[3] = scr_gettext("obj_clamgirl_105");
+              if (global.flag[5] == 81)
+              {
+                  global.msg[1] = scr_ctext("obj_clamgirl_106");
+                  gcon = 1;
+              }
+          }
+
+gml_Object_obj_clamgirl_Step_1:
+  - type: append
+    code: |-
+      if (gcon == 1 && global.interact == 0)
+      {
+          gtimer += 1;
+          if (gtimer >= 15)
+          {
+              global.interact = 1;
+              myinteract = -1;
+              visible = false;
+              clam = scr_marker(x, y, spr_clam_goner_b);
+              clam.image_speed = 0.15;
+              caster_free(all);
+              global.msg[0] = scr_ctext("obj_clamgirl_107");
+              gcon = 2;
+              global.typer = 5;
+              global.msc = 0;
+              global.fc = 0;
+              d = instance_create(x, y, obj_dialoguer);
+              d.side = 0;
+          }
+      }
+      if (gcon == 2 && !instance_exists(OBJ_WRITER))
+      {
+          snd_play(snd_mysterygo);
+          global.flag[5] = 0;
+          global.interact = 0;
+          gcon = 3;
+          with (clam)
+              instance_destroy();
+          instance_destroy();
+      }
+
+gml_Object_obj_readable_room5_Alarm_0:
+  - type: findreplacetrim
+    find: |-
+      mydialoguer = instance_create(0, 0, obj_dialoguer);
+    code: |-
+      if (room == room_dogshrine_ruined)
+      {
+          if (locked == 1)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_ds2_0");
+              global.msg[1] = scr_ctext("obj_readable_room5_ds2_1");
+              global.msg[2] = scr_ctext("obj_readable_room5_ds2_2");
+              snd_stop(mus_sfx_dogseal);
+              snd_play(mus_sfx_dogseal);
+          }
+          else
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_ds2_3");
+              global.msg[1] = scr_ctext("obj_readable_room5_ds2_4");
+              if (read >= 1)
+              {
+                  global.msg[0] = scr_ctext("obj_readable_room5_ds2_5");
+                  global.msg[1] = scr_ctext("obj_readable_room5_ds2_6");
+                  global.msg[2] = scr_ctext("obj_readable_room5_ds2_7");
+              }
+          }
+          read += 1;
+      }
+      if (room == room_dogshrine_xbox)
+      {
+          if (dognumber == 3)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_0");
+              global.msg[1] = scr_ctext("obj_readable_room5_1");
+          }
+          if (dognumber == 6)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_2");
+              if (sans == 1)
+              {
+                  global.typer = 17;
+                  global.facechoice = 3;
+                  global.faceemotion = 0;
+                  global.msc = 972;
+              }
+              if (mewmew == 1)
+              {
+                  global.msc = 974;
+              }
+          }
+          if (dognumber == 7)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_3");
+              global.msg[1] = scr_ctext("obj_readable_room5_4");
+              global.msg[2] = scr_ctext("obj_readable_room5_5");
+              global.msg[3] = scr_ctext("obj_readable_room5_6");
+              if (read >= 1)
+                  global.msg[0] = scr_ctext("obj_readable_room5_7");
+          }
+          if (dognumber == 8)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_8");
+              global.msg[1] = scr_ctext("obj_readable_room5_9");
+              global.msg[2] = scr_ctext("obj_readable_room5_10");
+              if (read >= 1)
+                  global.msg[0] = scr_ctext("obj_readable_room5_11");
+          }
+          if (dognumber == 9)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_12");
+              global.msg[1] = scr_ctext("obj_readable_room5_13");
+          }
+          if (dognumber == 10)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_14");
+              global.msg[1] = scr_ctext("obj_readable_room5_15");
+          }
+          if (dognumber == 11)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_16");
+              global.msg[1] = scr_ctext("obj_readable_room5_17");
+              global.msg[2] = scr_ctext("obj_readable_room5_18");
+              if (read >= 1)
+                  global.msg[0] = scr_ctext("obj_readable_room5_19");
+          }
+          if (dognumber == 12)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_20");
+              global.msg[1] = scr_ctext("obj_readable_room5_21");
+              if (read >= 1)
+                  global.msg[0] = scr_ctext("obj_readable_room5_22");
+          }
+          if (dognumber == 13)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_23");
+              global.msg[1] = scr_ctext("obj_readable_room5_24");
+              global.msg[2] = scr_ctext("obj_readable_room5_25");
+              if (read >= 1)
+                  global.msg[0] = scr_ctext("obj_readable_room5_26");
+          }
+          if (dognumber == 14)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_27");
+              global.msg[1] = scr_ctext("obj_readable_room5_28");
+              global.msg[2] = scr_ctext("obj_readable_room5_29");
+              if (read >= 1)
+                  global.msg[0] = scr_ctext("obj_readable_room5_30");
+          }
+          if (dognumber == 15)
+          {
+              global.msg[0] = scr_ctext("obj_readable_room5_31");
+              global.msg[1] = scr_ctext("obj_readable_room5_32");
+              global.msg[2] = scr_ctext("obj_readable_room5_33");
+              global.msg[3] = scr_ctext("obj_readable_room5_34");
+              if (read >= 1)
+                  global.msg[0] = scr_ctext("obj_readable_room5_35");
+          }
+          if (dognumber != 6)
+              obj_inuslot.dognumber = dognumber;
+          read += 1;
+      }
+      mydialoguer = instance_create(0, 0, obj_dialoguer);
+
+gml_Object_obj_sign_room_Create_0:
+  - type: append
+    code: |-
+      if (room == room_water_undyneyard)
+      {
+          sprite_index = spr_npc_mewmew;
+          if (global.flag[157] >= 3)
+              sprite_index = spr_npc_mewmew_shattered;
+          image_index = global.flag[158];
+      }
+
+gml_Object_obj_sign_room_Alarm_0:
+  - type: findreplacetrim
+    find: |-
+      mydialoguer = instance_create(0, 0, obj_dialoguer);
+      talkedto += 1;
+    code: |-
+      if (room == room_dogshrine_ruined)
+      {
+          if (sprite_index == spr_ds2_rope)
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_0");
+              if (x >= 60)
+              {
+                  global.msg[0] = scr_ctext("obj_sign_room_ds2_1");
+                  global.msg[1] = scr_ctext("obj_sign_room_ds2_2");
+              }
+          }
+          if (sprite_index == spr_ds2_portrait1)
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_3");
+          if (sprite_index == spr_ds2_portrait2)
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_4");
+          if (sprite_index == spr_ds2_mascot1)
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_5");
+          if (sprite_index == spr_ds2_goldbox)
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_6");
+              global.msg[1] = scr_ctext("obj_sign_room_ds2_7");
+          }
+          if (sprite_index == spr_ds2_dogtap)
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_8");
+              global.msg[1] = scr_ctext("obj_sign_room_ds2_9");
+              global.msg[2] = scr_ctext("obj_sign_room_ds2_10");
+          }
+          if (sprite_index == spr_ds2_dango)
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_11");
+          if (sprite_index == spr_ds2_certificate)
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_12");
+              global.msg[1] = scr_ctext("obj_sign_room_ds2_13");
+          }
+          if (sprite_index == spr_ds2_boombox)
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_14");
+              global.msg[1] = scr_ctext("obj_sign_room_ds2_15");
+          }
+          if (sprite_index == spr_ds2_cd)
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_16");
+              global.msg[1] = scr_ctext("obj_sign_room_ds2_17");
+          }
+          if (sprite_index == spr_ds2_blueprint)
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_ds2_18");
+              global.msg[1] = scr_ctext("obj_sign_room_ds2_19");
+          }
+      }
+      if (room == room_water_undyneyard)
+      {
+          if (global.flag[157] >= 3)
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_mew_0");
+              global.msg[1] = scr_ctext("obj_sign_room_mew_1");
+              global.msg[2] = scr_ctext("obj_sign_room_mew_2");
+          }
+          else
+          {
+              global.msg[0] = scr_ctext("obj_sign_room_mew_3");
+              global.msg[1] = scr_ctext("obj_sign_room_mew_4");
+              global.msg[2] = scr_ctext("obj_sign_room_mew_5");
+              global.msg[3] = scr_ctext("obj_sign_room_mew_6");
+              global.msg[4] = scr_ctext("obj_sign_room_mew_7");
+              global.msg[5] = scr_ctext("obj_sign_room_mew_8");
+              global.msg[6] = scr_ctext("obj_sign_room_mew_9");
+              if (talkedto >= 1)
+              {
+                  global.msg[0] = scr_ctext("obj_sign_room_mew_10");
+                  global.msg[1] = scr_ctext("obj_sign_room_mew_11");
+              }
+          }
+      }
+      mydialoguer = instance_create(0, 0, obj_dialoguer);
+      talkedto += 1;
+
+gml_Object_obj_npc_room_Create_0:
+  - type: findreplacetrim
+    find: |-
+      if (room == room_water_undyneyard)
+      {
+          sprite_index = spr_dummy;
+
+          if (global.flag[252] == 1)
+              instance_destroy();
+      }
+    code: |-
+      if (room == room_water_undyneyard)
+      {
+          sprite_index = spr_dummy;
+          if (global.flag[252] == 1)
+              instance_destroy();
+          if (global.flag[157] >= 1)
+          {
+              if (global.flag[7] == 1)
+                  instance_create(x, y, obj_sign_room);
+              instance_destroy();
+          }
+      }
+
+gml_Object_obj_castroll_Alarm_0:
+  - type: findreplacetrim
+    find: |-
+      maddummy = instance_create(col1_x - 50, 1380, obj_monster_extrabody);
+      maddummy.type = 20;
+      maddummy.image_xscale = 1;
+      maddummy.image_yscale = 2;
+    code: |-
+      if (global.flag[157] < 2)
+      {
+          maddummy = instance_create(col1_x - 50, 1380, obj_monster_extrabody);
+          maddummy.type = 20;
+          maddummy.image_xscale = 1;
+          maddummy.image_yscale = 2;
+      }
+      else
+      {
+          mewmew = instance_create(col1_x - 50, 1380, obj_monster_extrabody);
+          mewmew.type = 40;
+          mewmew.image_xscale = 1;
+          mewmew.image_yscale = 2;
+      }
+
+gml_Object_obj_castroll_Draw_0:
+  - type: findreplacetrim
+    find: |-
+      mon = maddummy;
+      scr_drawtext_centered_scaled(col1_x, mon.y - 70, scr_gettext("castroll_name_maddummy"), namescale, namescale);
+      scr_drawtext_centered_scaled(col1_x, mon.y - 30, scr_gettext("castroll_by_toby"), 1, 1);
+
+      if (global.flag[147] == 0)
+      {
+          draw_set_color(c_white);
+          scr_drawtext_centered_scaled(col1_x, mon.y + 210 + info_yofs, scr_gettext("castroll_white_maddummy"), infoscale, infoscale);
+      }
+      else
+      {
+          draw_set_color(c_yellow);
+          scr_drawtext_centered_scaled(col1_x, mon.y + 210 + info_yofs, scr_gettext("castroll_yellow_maddummy"), infoscale, infoscale);
+      }
+    code: |-
+      if (global.flag[157] < 2)
+      {
+          mon = maddummy;
+          scr_drawtext_centered_scaled(col1_x, mon.y - 70, scr_gettext("castroll_name_maddummy"), namescale, namescale);
+          scr_drawtext_centered_scaled(col1_x, mon.y - 30, scr_gettext("castroll_by_toby"), 1, 1);
+          if (global.flag[147] == 0)
+          {
+              draw_set_color(c_white);
+              scr_drawtext_centered_scaled(col1_x, mon.y + 210 + info_yofs, scr_gettext("castroll_white_maddummy"), infoscale, infoscale);
+          }
+          else
+          {
+              draw_set_color(c_yellow);
+              scr_drawtext_centered_scaled(col1_x, mon.y + 210 + info_yofs, scr_gettext("castroll_yellow_maddummy"), infoscale, infoscale);
+          }
+      }
+      else
+      {
+          mon = mewmew;
+          scr_drawtext_centered_scaled(col1_x, mon.y - 70, scr_ctext("castroll_name_mewmew"), namescale, namescale);
+          scr_drawtext_centered_scaled(col1_x, mon.y - 30, scr_ctext("castroll_by_gigi_and_temmie_and_toby"), 1, 1);
+          if (global.flag[157] >= 3)
+          {
+              draw_set_color(c_white);
+              scr_drawtext_centered_scaled(col1_x, mon.y + 210 + info_yofs, scr_ctext("castroll_white_mewmew"), infoscale, infoscale);
+          }
+          else
+          {
+              draw_set_color(c_yellow);
+              scr_drawtext_centered_scaled(col1_x, mon.y + 210 + info_yofs, scr_ctext("castroll_yellow_mewmew"), infoscale, infoscale);
+          }
+      }
+
+gml_Object_obj_monster_extrabody_Draw_0:
+  - type: findreplacetrim
+    find: |-
+      if (type == 34)
+      {
+          if (y < (view_yview[0] + 200))
+          {
+              if (aa.melting == 0)
+                  aa.melting = 1;
+          }
+      }
+    code: |-
+      if (type == 34)
+      {
+          if (y < (view_yview[0] + 200))
+          {
+              if (aa.melting == 0)
+                  aa.melting = 1;
+          }
+      }
+      if (type == 40)
+      {
+          image_speed = 0;
+          image_index = 0;
+          siner += 0.25;
+          if (siner >= 0) image_index = siner;
+          if (siner >= 7)
+          {
+              image_index = 0;
+              siner = -6;
+          }
+          draw_sprite_ext(spr_boss_mewmew_idle, siner, x - 35, y + 15, 2, 2, 0, c_white, image_alpha);
+          draw_sprite_ext(spr_boss_mewmew_face, siner2, (x + 62) - 35, y + 18 + 15, 2, 2, 0, c_white, image_alpha);
+          if (y < (view_yview[0] + 200))
+          {
+              siner2 = 1;
+              if (global.flag[157] == 3) siner2 = 8;
+          }
+      }

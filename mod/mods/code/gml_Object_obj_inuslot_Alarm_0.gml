@@ -1,0 +1,10 @@
+myinteract = 3;
+global.msc = 0;
+global.typer = 5;
+global.facechoice = 0;
+global.faceemotion = 0;
+global.msg[0] = scr_ctext("obj_inuslot_0");
+if (talked >= 1) global.msg[0] = scr_ctext("obj_inuslot_1");
+if (global.flag[299] >= 500) global.msg[0] = scr_ctext("obj_inuslot_2");
+talked += 1;
+mydialoguer = instance_create(0, 0, obj_dialoguer);

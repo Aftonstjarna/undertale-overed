@@ -9,4 +9,7 @@ if (bid == 7) return "HOTLAND";
 if (bid == 8) return "CASTLE";
 if (bid == 9) return "TRUE LAB";
 if (bid == 10) return "RAD";
+if (bid == 11) return "ANIME";
+if (bid == 12) return "DOG";
+if (bid == 13) return "XBOX";
 return "NONE";

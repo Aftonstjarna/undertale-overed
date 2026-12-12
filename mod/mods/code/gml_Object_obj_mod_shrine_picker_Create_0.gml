@@ -1,0 +1,10 @@
+cursor = 0;
+confirmed = 0;
+fade_timer = 0;
+target_room = -1;
+buffer = 2;
+global.interact = 3;
+control_clear(0);
+control_clear(1);
+keyboard_clear(vk_up);
+keyboard_clear(vk_down);
