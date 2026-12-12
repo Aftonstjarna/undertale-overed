@@ -4,7 +4,7 @@
 from pathlib import Path
 import subprocess
 import zipfile
-from PIL import Image
+from PIL import Image, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 UNDERTALE_REF_DIR = Path("/home/afton/.dev/undertale")
@@ -474,6 +474,331 @@ def extract_run_sprites() -> int:
     return extracted
 
 
+def generate_border_sprites() -> int:
+    """Generate crisp 960x540 console border overlays (2x-scaled from 480x270 pixel art)."""
+    # Inner 320x240 cutout in 480x270 space: x=[80..400), y=[15..255)
+    W, H = 480, 270
+    IX0, IY0, IX1, IY1 = 80, 15, 400, 255
+
+    def finish_border(im: Image.Image) -> Image.Image:
+        # Ensure cutout stays black/transparent and upscale cleanly 2x to 960x540.
+        px = im.load()
+        for yy in range(IY0, IY1):
+            for xx in range(IX0, IX1):
+                px[xx, yy] = BLACK
+        return im.resize((960, 540), Image.Resampling.NEAREST)
+
+    def frame_rect(draw: ImageDraw.ImageDraw, col, outer=2):
+        draw.rectangle([IX0 - outer, IY0 - outer, IX1 + outer - 1, IY1 + outer - 1], fill=col)
+
+    count = 0
+
+    # 1. Simple white line bezel on black
+    im = Image.new("RGBA", (W, H), BLACK)
+    d = ImageDraw.Draw(im)
+    d.rectangle([10, 6, W - 11, H - 7], outline=(90, 90, 96, 255))
+    frame_rect(d, WHITE, 1)
+    save_sprite("spr_mod_border_line", finish_border(im))
+    count += 1
+
+    # 2. Sepia ornate Ruins frame
+    im = Image.new("RGBA", (W, H), (22, 16, 12, 255))
+    d = ImageDraw.Draw(im)
+    for y in range(0, H, 12):
+        for x in range(0, W, 24):
+            off = 12 if (y // 12) % 2 else 0
+            d.rectangle([x + off, y, x + off + 22, y + 10], outline=(46, 34, 24, 255))
+    for cx, cy in [(28, 28), (W - 29, 28), (28, H - 29), (W - 29, H - 29)]:
+        d.rectangle([cx - 12, cy - 12, cx + 12, cy + 12], outline=(146, 114, 82, 255))
+        d.rectangle([cx - 7, cy - 7, cx + 7, cy + 7], fill=(74, 54, 38, 255), outline=(188, 152, 112, 255))
+    frame_rect(d, (188, 152, 112, 255), 2)
+    save_sprite("spr_mod_border_sepia", finish_border(im))
+    count += 1
+
+    # 3. Ruins purple stone brick & pillars
+    im = Image.new("RGBA", (W, H), (30, 14, 38, 255))
+    d = ImageDraw.Draw(im)
+    for y in range(0, H, 14):
+        for x in range(0, W, 28):
+            off = 14 if (y // 14) % 2 else 0
+            d.rectangle([x + off + 1, y + 1, x + off + 26, y + 12], fill=(48, 22, 60, 255), outline=(22, 10, 28, 255))
+    for px_x in (20, 44, W - 44, W - 20):
+        d.rectangle([px_x - 8, 0, px_x + 8, H - 1], fill=(64, 32, 78, 255), outline=(92, 48, 108, 255))
+        for vy in range(10, H - 20, 24):
+            d.line([px_x - 4, vy, px_x + 3, vy + 12], fill=(82, 138, 72, 255))
+    frame_rect(d, (164, 102, 186, 255), 2)
+    save_sprite("spr_mod_border_ruins", finish_border(im))
+    count += 1
+
+    # 4. Snowdin night sky, pines, and falling snow
+    im = Image.new("RGBA", (W, H), (14, 22, 46, 255))
+    d = ImageDraw.Draw(im)
+    for sy in range(18, H - 50, 23):
+        for sx in (18, 42, 64, W - 64, W - 40, W - 18):
+            if (sx + sy) % 5 < 3:
+                d.point((sx, sy), fill=(210, 228, 255, 255))
+                if (sx * 3 + sy) % 7 == 0:
+                    d.point((sx + 1, sy), fill=(245, 250, 255, 255))
+    # Pine silhouettes on side margins
+    for tx in (22, 54, W - 54, W - 22):
+        for tier in range(4):
+            top_y = 145 + tier * 18
+            half_w = 10 + tier * 5
+            d.polygon([(tx, top_y), (tx - half_w, top_y + 22), (tx + half_w, top_y + 22)], fill=(24, 56, 52, 255))
+            d.line([(tx, top_y), (tx + half_w - 2, top_y + 18)], fill=(196, 226, 248, 255))
+    d.rectangle([0, H - 36, W - 1, H - 1], fill=(208, 224, 242, 255))
+    d.rectangle([0, H - 40, W - 1, H - 36], fill=(242, 248, 255, 255))
+    frame_rect(d, (186, 220, 248, 255), 2)
+    save_sprite("spr_mod_border_tundra", finish_border(im))
+    count += 1
+
+    # 5. Waterfall dark slate walls, glowing crystals & echo blooms
+    im = Image.new("RGBA", (W, H), (10, 18, 30, 255))
+    d = ImageDraw.Draw(im)
+    for y in range(0, H, 18):
+        for x in range(0, W, 24):
+            d.rectangle([x + 1, y + 1, x + 22, y + 16], fill=(16, 28, 44, 255), outline=(8, 14, 24, 255))
+    for cy in (44, 118, 198):
+        for cx in (26, 58, W - 58, W - 26):
+            d.polygon([(cx, cy - 10), (cx + 6, cy), (cx + 3, cy + 10), (cx - 3, cy + 10), (cx - 6, cy)], fill=(54, 198, 232, 255))
+            d.point((cx - 1, cy - 4), fill=(180, 248, 255, 255))
+    for ey in (78, 162, 232):
+        for ex in (40, W - 40):
+            d.line([ex, ey, ex, ey + 14], fill=(40, 132, 128, 255))
+            d.rectangle([ex - 5, ey - 5, ex + 5, ey + 3], fill=(92, 230, 255, 255))
+    frame_rect(d, (72, 196, 230, 255), 2)
+    save_sprite("spr_mod_border_water", finish_border(im))
+    count += 1
+
+    # 6. Hotland / CORE industrial dark steel & magma conduits
+    im = Image.new("RGBA", (W, H), (26, 12, 14, 255))
+    d = ImageDraw.Draw(im)
+    for x in (14, 48, W - 49, W - 15):
+        d.line([x, 0, x, H - 1], fill=(232, 110, 42, 255), width=2)
+        d.line([x + 2, 0, x + 2, H - 1], fill=(255, 196, 76, 255))
+    for y in range(24, H, 48):
+        d.line([0, y, IX0 - 4, y], fill=(82, 46, 52, 255), width=2)
+        d.line([IX1 + 4, y, W - 1, y], fill=(82, 46, 52, 255), width=2)
+        for rx in (30, W - 30):
+            d.rectangle([rx - 4, y - 4, rx + 4, y + 4], fill=(128, 72, 74, 255), outline=(255, 148, 60, 255))
+    frame_rect(d, (236, 122, 54, 255), 2)
+    save_sprite("spr_mod_border_fire", finish_border(im))
+    count += 1
+
+    # 7. New Home / Judgement Hall monochrome stone & warm golden pillars
+    im = Image.new("RGBA", (W, H), (24, 24, 28, 255))
+    d = ImageDraw.Draw(im)
+    for x in (16, 48, W - 48, W - 16):
+        d.rectangle([x - 10, 0, x + 10, H - 1], fill=(42, 40, 46, 255), outline=(66, 62, 68, 255))
+    for wy in (40, 128):
+        for wx in (32, W - 32):
+            d.rectangle([wx - 8, wy, wx + 8, wy + 46], fill=(192, 162, 82, 255), outline=(240, 212, 122, 255))
+            d.line([wx - 8, wy + 22, wx + 8, wy + 22], fill=(56, 48, 34, 255), width=2)
+    frame_rect(d, (226, 202, 128, 255), 2)
+    save_sprite("spr_mod_border_castle", finish_border(im))
+    count += 1
+
+    # 8. True Lab muted steel tiles & sterile scanlines
+    im = Image.new("RGBA", (W, H), (16, 22, 22, 255))
+    d = ImageDraw.Draw(im)
+    for y in range(0, H, 16):
+        for x in range(0, W, 16):
+            shade = 26 if ((x // 16 + y // 16) % 2 == 0) else 22
+            d.rectangle([x, y, x + 15, y + 15], fill=(shade, shade + 8, shade + 7, 255), outline=(12, 18, 18, 255))
+    for sy in range(0, H, 4):
+        d.line([0, sy, W - 1, sy], fill=(14, 20, 20, 255))
+    frame_rect(d, (112, 146, 138, 255), 2)
+    save_sprite("spr_mod_border_truelab", finish_border(im))
+    count += 1
+
+    # 9. Rad arcade neon grid & stars
+    im = Image.new("RGBA", (W, H), (14, 10, 28, 255))
+    d = ImageDraw.Draw(im)
+    for y in range(0, H, 16):
+        d.line([0, y, W - 1, y], fill=(120, 38, 146, 255))
+    for x in range(0, W, 16):
+        d.line([x, 0, x, H - 1], fill=(42, 118, 176, 255))
+    for sx, sy, col in [
+        (24, 32, (255, 92, 212, 255)),
+        (56, 88, (92, 240, 255, 255)),
+        (36, 196, (255, 232, 92, 255)),
+        (W - 32, 44, (92, 240, 255, 255)),
+        (W - 58, 132, (255, 92, 212, 255)),
+        (W - 26, 210, (255, 232, 92, 255)),
+    ]:
+        d.rectangle([sx - 2, sy - 2, sx + 2, sy + 2], fill=col)
+    frame_rect(d, (92, 236, 255, 255), 2)
+    save_sprite("spr_mod_border_rad", finish_border(im))
+    count += 1
+
+    return count
+
+
+def generate_armor_sprites() -> int:
+    """Generate 20x30 directional overworld armor overlay sprites aligned to Frisk."""
+    W, H = 20, 30
+    count = 0
+
+    def emit_armor(key: str, draw_fn) -> None:
+        nonlocal count
+        for d in ("d", "u", "r"):
+            im = Image.new("RGBA", (W, H), TRANSPARENT)
+            draw_fn(im, ImageDraw.Draw(im), d)
+            save_sprite(f"spr_armor_{key}_{d}", im)
+            count += 1
+
+    # Faded Ribbon (pink bow on right side of hair / back of head)
+    def draw_ribbon(im, d, dir_):
+        out = (96, 36, 68, 255)
+        pk = (255, 162, 206, 255)
+        hi = (255, 214, 234, 255)
+        if dir_ == "d":
+            d.rectangle([12, 1, 16, 4], fill=pk, outline=out)
+            d.rectangle([13, 2, 15, 3], fill=hi)
+            d.point((14, 4), fill=pk)
+        elif dir_ == "u":
+            d.rectangle([11, 2, 16, 5], fill=pk, outline=out)
+            d.point((13, 3), fill=hi)
+        else:
+            d.rectangle([7, 1, 11, 4], fill=pk, outline=out)
+            d.point((9, 2), fill=hi)
+
+    # Manly Bandanna (red headband with white knot ties)
+    def draw_bandanna(im, d, dir_):
+        out = (96, 20, 20, 255)
+        red = (224, 58, 52, 255)
+        hi = (248, 124, 108, 255)
+        if dir_ == "d":
+            d.rectangle([3, 3, 15, 6], fill=red, outline=out)
+            d.line([4, 4, 14, 4], fill=hi)
+        elif dir_ == "u":
+            d.rectangle([3, 3, 16, 6], fill=red, outline=out)
+            d.rectangle([8, 4, 11, 6], fill=WHITE)
+            d.line([8, 7, 6, 10], fill=red, width=2)
+            d.line([11, 7, 13, 10], fill=red, width=2)
+        else:
+            d.rectangle([2, 3, 16, 6], fill=red, outline=out)
+            d.line([2, 5, 0, 8], fill=red)
+            d.line([3, 6, 1, 9], fill=out)
+
+    # Old Tutu (lavender/sky-blue pleated tutu skirt around waist)
+    def draw_tutu(im, d, dir_):
+        out = (64, 58, 128, 255)
+        mid = (182, 188, 255, 255)
+        hi = (228, 232, 255, 255)
+        if dir_ in ("d", "u"):
+            d.rectangle([3, 21, 16, 25], fill=mid, outline=out)
+            for px in (4, 7, 10, 13, 15):
+                d.line([px, 22, px, 24], fill=hi)
+        else:
+            d.rectangle([4, 21, 14, 25], fill=mid, outline=out)
+            for px in (6, 9, 12):
+                d.line([px, 22, px, 24], fill=hi)
+
+    # Cloudy Glasses (dark-rimmed glasses over eyes)
+    def draw_glasses(im, d, dir_):
+        rim = (28, 30, 44, 255)
+        lens = (168, 218, 246, 255)
+        if dir_ == "d":
+            d.rectangle([4, 8, 8, 11], fill=lens, outline=rim)
+            d.rectangle([10, 8, 14, 11], fill=lens, outline=rim)
+            d.point((9, 9), fill=rim)
+            d.line([2, 9, 4, 9], fill=rim)
+            d.line([14, 9, 16, 9], fill=rim)
+        elif dir_ == "u":
+            d.line([2, 9, 3, 9], fill=rim)
+            d.line([16, 9, 17, 9], fill=rim)
+        else:
+            d.rectangle([11, 8, 15, 11], fill=lens, outline=rim)
+            d.line([5, 9, 11, 9], fill=rim)
+
+    # Stained Apron (cream chef apron + waist strap)
+    def draw_apron(im, d, dir_):
+        out = (128, 114, 96, 255)
+        cloth = (248, 244, 232, 255)
+        stain = (212, 140, 128, 255)
+        if dir_ == "d":
+            d.rectangle([6, 17, 13, 24], fill=cloth, outline=out)
+            d.line([7, 16, 7, 17], fill=cloth)
+            d.line([12, 16, 12, 17], fill=cloth)
+            d.point((8, 21), fill=stain)
+            d.point((11, 20), fill=stain)
+        elif dir_ == "u":
+            d.line([5, 20, 14, 20], fill=out)
+            d.rectangle([8, 19, 11, 21], fill=cloth, outline=out)
+            d.line([9, 22, 8, 24], fill=cloth)
+            d.line([11, 22, 12, 24], fill=cloth)
+        else:
+            d.rectangle([8, 17, 13, 24], fill=cloth, outline=out)
+            d.line([5, 20, 8, 20], fill=out)
+            d.point((11, 21), fill=stain)
+
+    # Cowboy Hat (wide-brimmed brown hat + tan band)
+    def draw_cowboy(im, d, dir_):
+        out = (64, 34, 14, 255)
+        br = (158, 92, 42, 255)
+        hi = (198, 126, 66, 255)
+        band = (232, 198, 112, 255)
+        if dir_ in ("d", "u"):
+            d.rectangle([5, 0, 13, 3], fill=br, outline=out)
+            d.line([6, 1, 12, 1], fill=hi)
+            d.line([6, 2, 12, 2], fill=band)
+            d.rectangle([1, 3, 17, 4], fill=br, outline=out)
+            d.point((1, 2), fill=br)
+            d.point((17, 2), fill=br)
+        else:
+            d.rectangle([4, 0, 12, 3], fill=br, outline=out)
+            d.line([5, 1, 11, 1], fill=hi)
+            d.line([5, 2, 11, 2], fill=band)
+            d.rectangle([0, 3, 17, 4], fill=br, outline=out)
+
+    # Heart Locket / The Locket
+    def make_locket(heart_col, chain_col):
+        def draw_locket(im, d, dir_):
+            rim = (118, 78, 18, 255)
+            if dir_ == "d":
+                d.line([7, 16, 12, 16], fill=chain_col)
+                d.rectangle([8, 17, 11, 20], fill=heart_col, outline=rim)
+                d.point((9, 21), fill=heart_col)
+            elif dir_ == "u":
+                d.line([7, 16, 12, 16], fill=chain_col)
+            else:
+                d.line([8, 16, 11, 16], fill=chain_col)
+                d.rectangle([10, 17, 13, 20], fill=heart_col, outline=rim)
+        return draw_locket
+
+    # Temmie Armor (silver shoulder pauldrons + Temmie blue/yellow chest crest)
+    def draw_temmie(im, d, dir_):
+        rim = (72, 82, 102, 255)
+        steel = (212, 222, 238, 255)
+        blue = (72, 152, 240, 255)
+        gold = (248, 222, 72, 255)
+        if dir_ == "d":
+            d.rectangle([3, 17, 6, 20], fill=steel, outline=rim)
+            d.rectangle([13, 17, 16, 20], fill=steel, outline=rim)
+            d.rectangle([7, 18, 12, 21], fill=blue, outline=rim)
+            d.line([8, 19, 11, 19], fill=gold)
+        elif dir_ == "u":
+            d.rectangle([3, 17, 6, 20], fill=steel, outline=rim)
+            d.rectangle([13, 17, 16, 20], fill=steel, outline=rim)
+            d.line([7, 18, 12, 18], fill=steel)
+        else:
+            d.rectangle([5, 17, 10, 20], fill=steel, outline=rim)
+            d.rectangle([10, 18, 13, 21], fill=blue, outline=rim)
+            d.point((12, 19), fill=gold)
+
+    emit_armor("ribbon", draw_ribbon)
+    emit_armor("bandanna", draw_bandanna)
+    emit_armor("tutu", draw_tutu)
+    emit_armor("glasses", draw_glasses)
+    emit_armor("apron", draw_apron)
+    emit_armor("cowboy", draw_cowboy)
+    emit_armor("locket", make_locket((248, 212, 72, 255), (218, 176, 48, 255)))
+    emit_armor("locket_real", make_locket((255, 72, 92, 255), (255, 232, 92, 255)))
+    emit_armor("temmie", draw_temmie)
+    return count
+
+
 def main() -> None:
     TEXTURES_DIR.mkdir(parents=True, exist_ok=True)
     PROPS_DIR.mkdir(parents=True, exist_ok=True)
@@ -486,7 +811,12 @@ def main() -> None:
     prompts = generate_prompt_sprites()
     trophies = generate_trophy_sprites()
     run_frames = extract_run_sprites()
-    print(f"Generated {prompts} prompt sprites, {trophies} trophy sprites, and {run_frames} run sprite frames.")
+    borders = generate_border_sprites()
+    armors = generate_armor_sprites()
+    print(
+        f"Generated {prompts} prompt sprites, {trophies} trophy sprites, "
+        f"{run_frames} run sprite frames, {borders} console borders, and {armors} armor overlays."
+    )
 
 
 if __name__ == "__main__":
