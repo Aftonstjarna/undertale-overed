@@ -13,8 +13,9 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 9. **Visible Armor in the Overworld**
 10. **60 FPS Render Interpolation**
 11. **Optional Vanilla Bug Fixes**
+12. **Console-Exclusive Content (PS4, Switch, Xbox)**
 
-> **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, generated sprites/scripts/patched bytecode passed automated decompilation checks, headless Butterscotch tests passed standalone and localized QoL flows, and the Rust installer CLI passed isolated end-to-end patch, restore, and GMLoader overlay verification). Desktop GUI rendering and interactive in-game gameplay testing are pending human verification.
+> **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, generated sprites/scripts/patched bytecode passed automated decompilation checks, headless Butterscotch tests passed standalone and localized QoL flows including console rooms, and the Rust installer CLI passed isolated end-to-end patch, restore, and GMLoader overlay verification). Console features (including the Mad Mew Mew boss battle, Dog Casino slots, and 1080p console borders) are implemented and pending human gameplay testing.
 
 ---
 
@@ -50,7 +51,12 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 
 ### Display Modes & Console Borders
 - Choose between **4:3** (`640x480`), **16:9 BORDERS** (`960x540` with console-style framing), and **16:9 WIDE** (room-clamped widescreen camera on wide overworld maps, automatically falling back to borders on narrow rooms and battles) via **DISPLAY** in Settings or Overworld `CFG`.
-- Select a **BORDER** (`NONE`, `SIMPLE`, `SEPIA`, `DYNAMIC` area-switching with crossfade, `RUINS`, `SNOWDIN`, `WATERFALL`, `HOTLAND`, `CASTLE`, `TRUE LAB`, `RAD`) in Settings or Overworld `CFG`. Both settings persist to `config.ini`.
+- Select a **BORDER** (`NONE`, `SIMPLE`, `SEPIA` with animated corner overlays, `DYNAMIC` area-switching with crossfade, `RUINS`, `SNOWDIN`, `WATERFALL`, `HOTLAND`, `CASTLE`, `TRUE LAB`, `RAD`, `ANIME`, `DOG`, `XBOX`) in Settings or Overworld `CFG`. Uses the full 1920x1080 official console borders when extracted locally from console files (`XBOX` from the Xbox patch; `ANIME`/`DOG` when extracted from Switch `romfs/`), and falls back cleanly if optional assets are absent. Both settings persist to `config.ini`.
+
+### Console-Exclusive Content (Pending Human Testing)
+- **Papyrus Kitchen Sink Shrine Picker:** Inspecting the sink under Papyrus's kitchen opens a selector so you can visit the **PS4 Dog Shrine**, **Switch Ruined Shrine / Mad Mew Mew**, and **Xbox Dog Casino** in the same playthrough without locking out the other shrines.
+- **Nintendo Switch Content:** Includes the **Ruined Shrine** dual-soul sliding door puzzle, the **Mad Mew Mew** boss fight (split red/cyan soul with independent two-hand movement), and Switch **Goner Clam Girl** dialogue (`fun == 81`). Music cues automatically use extracted `mus_mewmew.ogg` / `mus_sfx_dogseal.ogg` when a local Switch `romfs/` dump is present, or fall back to built-in Undertale tracks.
+- **Xbox Content:** Includes the **Dog Casino** room, interactive slot machine (`obj_inuslot`), donation boxes (`obj_ds3_box`), number picker, and donation milestones, with Xbox slot-win flags remapped so they do not conflict with PS4 Dog Shrine progression.
 
 ### Visible Armor in the Overworld
 - Draws directional overworld overlays on Frisk for **Faded Ribbon**, **Manly Bandanna**, **Old Tutu**, **Cloudy Glasses**, **Stained Apron**, **Cowboy Hat**, **Heart Locket**, **The Locket**, and **Temmie Armor**, synchronized across walking, sprinting, Waterfall silhouettes, and water reflections.
@@ -88,6 +94,8 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 | Hold to Sprint | `Shift` (mappable) | East (mappable independently) |
 | Instant Quicksave | `F5` (mappable) | Optional (mappable, or use `SAVE` in Overworld Menu) |
 | Toggle Fullscreen | `F4` | In Settings / `CFG` menu |
+| Split-Soul Left Half (Mew Mew) | `W` / `A` / `S` / `D` | Left Stick / D-Pad |
+| Split-Soul Right Half (Mew Mew) | `Arrow Keys` | Right Stick / Face Buttons (`A` / `B` / `X` / `Y`) |
 
 ---
 
@@ -161,6 +169,10 @@ Requires Python 3 (with Pillow), ImageMagick (`magick`), Proton Wine (tested wit
 # Regenerate pixel-art prompt sprites, trophy icons, and Frisk running strips
 python3 tools/generate_assets.py
 
+# Extract console sprites, 1080p borders, audio, and packed dialogue locally into
+# gitignored build/console_assets/ from the Xbox PC port patch (and optional Switch romfs/)
+python3 tools/extract_console_assets.py
+
 # Build mod data.win, verify decompilation, package zip, generate bsdiff patch,
 # and compile the self-contained Rust installer into dist/undertale-qol-installer
 python3 tools/build_and_verify.py --build-installer
@@ -183,7 +195,8 @@ When `dist/undertale-qol-v1.08.bsdiff`, `dist/patch-manifest.json`, and `dist/un
 
 ## Credits & Contributors
 
-- **Toby Fox & 8-4 Ltd.** — *Undertale*, PlayStation trophy system, Dog Shrine, and PS4/Vita button sprites.
+- **Toby Fox & 8-4 Ltd.** — *Undertale*, PlayStation trophy system, Dog Shrine, Mad Mew Mew, Dog Casino, and official console borders/sprites.
+- **Romualdo_123** — *UNDERTALE XBOX VERSION - PC PORT* ([GameBanana #535420](https://gamebanana.com/mods/535420)) used as the local reference for Xbox Dog Casino, Switch Ruined Shrine / Mad Mew Mew, Goner Clam Girl, and 1080p console border parity.
 - **带猫 (`@daimaouwu`)** — Frisk running sprites (`spr_friskrund`, `spr_friskrunr`, `spr_friskrunu`) and smooth sprint design from `run_mod`.
 - **`undertale_quicksave_mod`** — Overworld menu quicksave pattern reference.
 - **Al. Lopez (`AL2009man`)** — [Gamepad Prompt Asset Pack](https://github.com/AL2009man/Gamepad-Prompt-Asset-Pack) (MIT License) for positional/controller prompt references.

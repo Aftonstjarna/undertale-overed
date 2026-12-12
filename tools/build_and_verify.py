@@ -165,8 +165,46 @@ def build_mod() -> None:
     shutil.copy2(vanilla_src, VERIFY_ENV / "data.win")
     vanilla_size = vanilla_src.stat().st_size
 
+    console_extractor = REPO_ROOT / "tools" / "extract_console_assets.py"
+    if console_extractor.is_file():
+        subprocess.run([sys.executable, str(console_extractor)], check=True)
+
     print("3. Installing mod/mods overlay...")
     shutil.copytree(REPO_ROOT / "mod" / "mods", VERIFY_ENV / "mods", dirs_exist_ok=True)
+
+    console_dir = BUILD_DIR / "console_assets"
+    text_index_path = console_dir / "console_text_index.json"
+    if console_dir.is_dir() and text_index_path.is_file():
+        import json
+        import re
+
+        print("3b. Staging locally extracted console assets & resolving scr_ctext keys...")
+        for sub_src, sub_dst in (
+            ("textures", VERIFY_ENV / "mods" / "textures"),
+            ("textures_properties", VERIFY_ENV / "mods" / "config" / "textures_properties"),
+            ("audio", VERIFY_ENV / "mods" / "console_assets" / "audio"),
+            ("code", VERIFY_ENV / "mods" / "code"),
+        ):
+            src_p = console_dir / sub_src
+            if src_p.is_dir():
+                shutil.copytree(src_p, sub_dst, dirs_exist_ok=True)
+
+        text_idx = json.loads(text_index_path.read_text(encoding="utf-8"))
+        ctext_re = re.compile(r'scr_ctext\("([^"]+)"\)')
+
+        def _rewrite_ctext(match: re.Match[str]) -> str:
+            key = match.group(1)
+            if key not in text_idx:
+                raise SystemExit(f"Unknown scr_ctext key during staging: {key}")
+            return f"mod_ctext({text_idx[key]})"
+
+        for target_file in list((VERIFY_ENV / "mods" / "code").glob("*.gml")) + list(
+            (VERIFY_ENV / "mods" / "config" / "code_patch").glob("*.yaml")
+        ):
+            orig_txt = target_file.read_text(encoding="utf-8")
+            new_txt = ctext_re.sub(_rewrite_ctext, orig_txt)
+            if new_txt != orig_txt:
+                target_file.write_text(new_txt, encoding="utf-8")
 
     write_ini(
         VERIFY_ENV / "GMLoader.ini",
@@ -247,6 +285,20 @@ def verify_patched_data() -> None:
         "mod_60fps_reset",
         "mod_60fps_begin_step",
         "mod_60fps_pre_draw",
+        "mod_ctext",
+        "mod_console_text_init",
+        "mod_border_next",
+        "scr_heartl_holdl",
+        "scr_heartl_holdr",
+        "scr_heartl_holdu",
+        "scr_heartl_holdd",
+        "scr_heartr_holdl",
+        "scr_heartr_holdr",
+        "scr_heartr_holdu",
+        "scr_heartr_holdd",
+        "scr_hb_add",
+        "scr_halfheart_damage",
+        "scr_rumble_hd",
     ]
     expected_code_checks = {
         "gml_Object_obj_time_Create_0": ["mod_prompts_init", "application_surface_enable"],
@@ -281,6 +333,15 @@ def verify_patched_data() -> None:
         "gml_Object_obj_readable_room1_Alarm_0": ["mod_prompts_effective_style"],
         "gml_Object_obj_piano_Draw_0": ["mod_prompts_effective_style"],
         "gml_Object_obj_paino_Draw_0": ["mod_prompts_effective_style"],
+        "gml_Object_obj_doorXmusicfade_Other_19": ["obj_mod_shrine_picker"],
+        "gml_Object_obj_doorXmusicfade_Alarm_2": ["room_dogshrine_ruined", "room_dogshrine_xbox"],
+        "gml_Script_scr_battlegroup": ["obj_mewmew_boss", "case 141"],
+        "gml_Script_scr_monstersetup": ["global.monstertype[myself] == 77"],
+        "gml_Object_obj_clamgirl_Step_1": ["spr_clam_goner_b", "snd_mysterygo"],
+        "gml_Object_obj_inuslot_Step_0": ["trophy_unlock", "snd_slot_win"],
+        "gml_Object_obj_dogshrine3_Step_0": ["caster_loop", "obj_dogdozer", "obj_inuslot"],
+        "gml_Object_obj_mewmew_boss_Step_0": ["obj_mewmew_body", "mod_ctext"],
+        "gml_Object_obj_mod_shrine_picker_Step_0": ["room_goto", "obj_persistentfader"],
     }
 
     csx_lines = [
@@ -316,9 +377,28 @@ def verify_patched_data() -> None:
         "CheckSprite(\"button_nsw_b\", 1, 13, 14);",
         "CheckSprite(\"button_deck_a\", 1, 13, 14);",
         "CheckSprite(\"button_gen_south\", 1, 12, 14);",
-        "CheckSprite(\"spr_mod_border_line\", 1, 960, 540);",
-        "CheckSprite(\"spr_mod_border_ruins\", 1, 960, 540);",
-        "CheckSprite(\"spr_mod_border_rad\", 1, 960, 540);",
+        "var borderLine = Data.Sprites.ByName(\"spr_mod_border_line\");",
+        "if (borderLine == null || (borderLine.Width != 960 && borderLine.Width != 1920)) errors.Add(\"Bad spr_mod_border_line dimensions\");",
+        "var borderRuins = Data.Sprites.ByName(\"spr_mod_border_ruins\");",
+        "if (borderRuins == null || (borderRuins.Width != 960 && borderRuins.Width != 1920)) errors.Add(\"Bad spr_mod_border_ruins dimensions\");",
+        "var borderRad = Data.Sprites.ByName(\"spr_mod_border_rad\");",
+        "if (borderRad == null || (borderRad.Width != 960 && borderRad.Width != 1920)) errors.Add(\"Bad spr_mod_border_rad dimensions\");",
+        "if (Data.Strings.Count > 65535) errors.Add($\"STRG count {Data.Strings.Count} exceeded 65535 limit!\");",
+        "sb.AppendLine($\"STRG={Data.Strings.Count}/65535\");",
+        "int dsIdx = Data.Rooms.IndexOf(Data.Rooms.ByName(\"room_dogshrine\"));",
+        "int r2Idx = Data.Rooms.IndexOf(Data.Rooms.ByName(\"room_dogshrine_ruined\"));",
+        "int r3Idx = Data.Rooms.IndexOf(Data.Rooms.ByName(\"room_dogshrine_mewmew\"));",
+        "int r4Idx = Data.Rooms.IndexOf(Data.Rooms.ByName(\"room_dogshrine_xbox\"));",
+        "if (dsIdx < 0 || r2Idx != dsIdx + 1 || r3Idx != dsIdx + 2 || r4Idx != dsIdx + 3)",
+        "    errors.Add($\"Bad console room order: ds={dsIdx} ruined={r2Idx} mewmew={r3Idx} xbox={r4Idx}\");",
+        "foreach (var oname in new[] { \"obj_hearthalf\", \"obj_mewmew_body\", \"obj_halfbullet_gen\", \"obj_mewmew_boss\", \"obj_dogshrine2\", \"obj_halfbullet\", \"obj_dogshrine_door\", \"obj_mewmew_npc\", \"obj_dogmarker\", \"obj_dogdozer\", \"obj_dogshrine3\", \"obj_inuslot\", \"obj_ds3_box\", \"obj_ds3_numberpicker\", \"obj_ds3_donationlist\", \"obj_mod_shrine_picker\" }) {",
+        "    if (Data.GameObjects.ByName(oname) == null) errors.Add(\"Missing GameObject: \" + oname);",
+        "}",
+        "foreach (var sname in new[] { \"mus_dogshrine_xbox\", \"mus_mewmew\", \"mus_sfx_dogseal\", \"snd_slot_bigiwn\", \"snd_slot_get\", \"snd_slot_set\", \"snd_slot_start\", \"snd_slot_win\" }) {",
+        "    if (Data.Sounds.ByName(sname) == null) errors.Add(\"Missing Sound: \" + sname);",
+        "}",
+        "if (Data.Backgrounds.ByName(\"bg_shrinemockup\")?.Texture == null) errors.Add(\"Missing bg_shrinemockup background texture\");",
+        "if (Data.Backgrounds.ByName(\"bg_shrinemockup_3\")?.Texture == null) errors.Add(\"Missing bg_shrinemockup_3 background texture\");",
         "CheckSprite(\"spr_armor_ribbon_d\", 1, 20, 30);",
         "CheckSprite(\"spr_armor_cowboy_r\", 1, 20, 30);",
         "CheckSprite(\"spr_armor_temmie_u\", 1, 20, 30);",
@@ -350,6 +430,12 @@ def verify_patched_data() -> None:
     csx_lines += [
         "var ds = Decompile(\"gml_Object_obj_dogshrine_Create_0\");",
         "if (ds.Contains(\"osflavor != 4\")) errors.Add(\"obj_dogshrine_Create_0 still blocks non-console osflavor\");",
+        "var xboxSndIdx = Data.Sounds.IndexOf(Data.Sounds.ByName(\"mus_dogshrine_xbox\"));",
+        "var ds3Step = Decompile(\"gml_Object_obj_dogshrine3_Step_0\");",
+        "if (!ds3Step.Contains(\"mus_dogshrine_xbox\") && !ds3Step.Contains(xboxSndIdx.ToString())) errors.Add(\"obj_dogshrine3_Step_0 missing mus_dogshrine_xbox reference\");",
+        "var pickerStep = Decompile(\"gml_Object_obj_mod_shrine_picker_Step_0\");",
+        "if (!pickerStep.Contains(\"room_dogshrine_ruined\") && !pickerStep.Contains(r2Idx.ToString())) errors.Add(\"obj_mod_shrine_picker_Step_0 missing room_dogshrine_ruined reference\");",
+        "if (!pickerStep.Contains(\"room_dogshrine_xbox\") && !pickerStep.Contains(r4Idx.ToString())) errors.Add(\"obj_mod_shrine_picker_Step_0 missing room_dogshrine_xbox reference\");",
         "",
         "sb.AppendLine(\"ERRORS=\" + errors.Count);",
         "foreach (var e in errors) sb.AppendLine(\"ERR: \" + e);",

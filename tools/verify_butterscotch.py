@@ -26,7 +26,7 @@ STEAM_UNDERTALE_DIR = Path("/var/home/afton/.local/share/Steam/steamapps/common/
 VANILLA_SHA256 = "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
 
 MOD_SCRIPT_TAG_RE = re.compile(
-    r"\[(?:gml_Script_mod_|gml_Object_obj_settingsmenu_|gml_Object_obj_overworldcontroller_|gml_Object_obj_mainchara_)"
+    r"\[(?:gml_Script_mod_|gml_Script_scr_heart|gml_Object_obj_settingsmenu_|gml_Object_obj_overworldcontroller_|gml_Object_obj_mainchara_|gml_Object_obj_dogshrine|gml_Object_obj_mewmew|gml_Object_obj_hearthalf|gml_Object_obj_halfbullet|gml_Object_obj_inuslot|gml_Object_obj_ds3_|gml_Object_obj_mod_shrine_picker)"
 )
 ERROR_LINE_RE = re.compile(r"(?:^|\b)(?:Error:|FATAL|VM:\s*Error|Segmentation fault|Assertion failed)")
 
@@ -122,8 +122,58 @@ def write_input_recording(path: Path, total_frames: int, events: list[tuple[int,
     path.write_text(json.dumps(frames), encoding="utf-8")
 
 
-def write_synthetic_save(save_dir: Path, room_idx: int = 12, armor_id: int = 4) -> None:
+def get_room_index(data_win: Path, target_room: str) -> int:
+    import struct
+
+    buf = data_win.read_bytes()
+    pos = 8
+    room_off = -1
+    while pos + 8 <= len(buf):
+        nm = buf[pos : pos + 4].decode("latin1")
+        sz = struct.unpack_from("<I", buf, pos + 4)[0]
+        if nm == "ROOM":
+            room_off = pos + 8
+            break
+        pos += 8 + sz
+    if room_off < 0:
+        raise RuntimeError("Missing ROOM chunk")
+    cnt = struct.unpack_from("<I", buf, room_off)[0]
+    for i in range(cnt):
+        ptr = struct.unpack_from("<I", buf, room_off + 4 + i * 4)[0]
+        str_ptr = struct.unpack_from("<I", buf, ptr)[0]
+        end = buf.find(b"\x00", str_ptr)
+        if buf[str_ptr:end].decode("utf-8", errors="replace") == target_room:
+            return i
+    raise RuntimeError(f"Room {target_room!r} not found in {data_win}")
+
+
+def read_strg_count(data_win: Path) -> int:
+    import struct
+
+    buf = data_win.read_bytes()
+    pos = 8
+    while pos + 8 <= len(buf):
+        nm = buf[pos : pos + 4].decode("latin1")
+        sz = struct.unpack_from("<I", buf, pos + 4)[0]
+        if nm == "STRG":
+            return struct.unpack_from("<I", buf, pos + 8)[0]
+        pos += 8 + sz
+    raise RuntimeError(f"Missing STRG chunk in {data_win}")
+
+
+def write_synthetic_save(
+    save_dir: Path,
+    room_idx: int = 12,
+    armor_id: int = 4,
+    *,
+    plot: int = 12,
+    flag_overrides: dict[int, int] | None = None,
+) -> None:
     # Matches Undertale v1.08 scr_load.gml line order (549 lines total).
+    flags = [0] * 512
+    if flag_overrides:
+        for k, v in flag_overrides.items():
+            flags[k] = v
     lines: list[str] = [
         "Test",  # charname
         "1",     # lv
@@ -140,11 +190,11 @@ def write_synthetic_save(save_dir: Path, room_idx: int = 12, armor_id: int = 4) 
     ]
     lines.extend(["0"] * 16)          # 8x (item, phone)
     lines.extend(["3", str(armor_id)])  # weapon, armor
-    lines.extend(["0"] * 512)         # flag[0..511]
-    lines.append("12")                # plot (past early Ruins Toriel calls)
+    lines.extend(str(f) for f in flags)  # flag[0..511]
+    lines.append(str(plot))           # plot
     lines.extend(["0"] * 3)           # menuchoice[0..2]
     lines.append("0")                 # currentsong
-    lines.append(str(room_idx))       # currentroom (12 = room_ruins7)
+    lines.append(str(room_idx))       # currentroom
     lines.append("1000")              # obj_time.time
     (save_dir / "file0").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -412,6 +462,118 @@ def test_widescreen_wide_room(bs_bin: Path, data_win: Path, label_prefix: str = 
         print(f"  PASS {label}: room=room_ruins10, wide_active=1, 60fps_active={gvars.get('mod_60fps_active')}")
 
 
+def test_console_rooms(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+    # 1. Xbox Dog Casino (slot machine + boxes + packed console text count)
+    label_xbox = f"{label_prefix}/console_dog_casino"
+    xbox_rm = get_room_index(data_win, "room_dogshrine_xbox")
+    with tempfile.TemporaryDirectory(prefix="ut_bs_xbox_") as tmp:
+        tmp_path = Path(tmp)
+        save_dir = tmp_path / "save"
+        save_dir.mkdir()
+        write_synthetic_save(
+            save_dir,
+            room_idx=xbox_rm,
+            plot=195,
+            flag_overrides={297: 1, 298: 50, 299: 10},
+        )
+        inputs_json = tmp_path / "inputs.json"
+        dump_json = tmp_path / "dump.json"
+        events = []
+        for frame in (20, 60, 120):
+            events.append((frame, [90], []))
+            events.append((frame + 3, [], [90]))
+        write_input_recording(inputs_json, 210, events)
+        out, dump = run_butterscotch(
+            bs_bin,
+            data_win,
+            save_dir=save_dir,
+            inputs_json=inputs_json,
+            exit_frame=210,
+            dump_json=dump_json,
+            label=label_xbox,
+        )
+        assert dump.get("room", {}).get("name") == "room_dogshrine_xbox", (
+            f"[{label_xbox}] Expected room_dogshrine_xbox, got {dump.get('room', {}).get('name')}"
+        )
+        gvars = dump.get("globalVariables", {})
+        ctext_cnt = int(float(gvars.get("mod_ctext_count", 0)))
+        assert ctext_cnt >= 500, f"[{label_xbox}] Expected mod_ctext_count >= 500, got {ctext_cnt}"
+        print(f"  PASS {label_xbox}: room=room_dogshrine_xbox, ctext_count={ctext_cnt}")
+
+    # 2. Switch Ruined Shrine: hold A (65) + Right (39) to unlock & open dual-soul doors
+    label_ruined = f"{label_prefix}/console_ruined_shrine"
+    ruined_rm = get_room_index(data_win, "room_dogshrine_ruined")
+    with tempfile.TemporaryDirectory(prefix="ut_bs_ruined_") as tmp:
+        tmp_path = Path(tmp)
+        save_dir = tmp_path / "save"
+        save_dir.mkdir()
+        write_synthetic_save(save_dir, room_idx=ruined_rm, plot=195)
+        inputs_json = tmp_path / "inputs.json"
+        dump_json = tmp_path / "dump.json"
+        events = [
+            (20, [90], []),
+            (23, [], [90]),
+            (60, [90], []),
+            (63, [], [90]),
+            (120, [90], []),
+            (123, [], [90]),
+            (160, [65, 39], []),
+            (190, [], [65, 39]),
+        ]
+        write_input_recording(inputs_json, 230, events)
+        out, dump = run_butterscotch(
+            bs_bin,
+            data_win,
+            save_dir=save_dir,
+            inputs_json=inputs_json,
+            exit_frame=230,
+            dump_json=dump_json,
+            label=label_ruined,
+        )
+        assert dump.get("room", {}).get("name") == "room_dogshrine_ruined"
+        door_inst = next(
+            (i for i in dump.get("instances", []) if i.get("objectName") == "obj_dogshrine_door"),
+            None,
+        )
+        assert door_inst is not None, f"[{label_ruined}] Missing obj_dogshrine_door instance"
+        dvars = door_inst.get("selfVariables", {})
+        assert float(dvars.get("open", 0)) == 1.0, (
+            f"[{label_ruined}] Expected dual-soul door open == 1, got {dvars.get('open')} "
+            f"(door1x={dvars.get('door1x')}, door2x={dvars.get('door2x')})"
+        )
+        print(
+            f"  PASS {label_ruined}: room=room_dogshrine_ruined, "
+            f"door_open=1, door1x={dvars.get('door1x')}, door2x={dvars.get('door2x')}"
+        )
+
+    # 3. Switch Mad Mew Mew room
+    label_mew = f"{label_prefix}/console_mewmew_room"
+    mew_rm = get_room_index(data_win, "room_dogshrine_mewmew")
+    with tempfile.TemporaryDirectory(prefix="ut_bs_mew_") as tmp:
+        tmp_path = Path(tmp)
+        save_dir = tmp_path / "save"
+        save_dir.mkdir()
+        write_synthetic_save(save_dir, room_idx=mew_rm, plot=195, flag_overrides={157: 1})
+        inputs_json = tmp_path / "inputs.json"
+        dump_json = tmp_path / "dump.json"
+        events = []
+        for frame in (20, 60, 120):
+            events.append((frame, [90], []))
+            events.append((frame + 3, [], [90]))
+        write_input_recording(inputs_json, 210, events)
+        out, dump = run_butterscotch(
+            bs_bin,
+            data_win,
+            save_dir=save_dir,
+            inputs_json=inputs_json,
+            exit_frame=210,
+            dump_json=dump_json,
+            label=label_mew,
+        )
+        assert dump.get("room", {}).get("name") == "room_dogshrine_mewmew"
+        print(f"  PASS {label_mew}: room=room_dogshrine_mewmew")
+
+
 def test_localized_build(bs_bin: Path, installer_bin: Path, loc_path: Path) -> None:
     if not installer_bin.is_file():
         raise SystemExit(f"Installer binary not found at {installer_bin}")
@@ -439,9 +601,13 @@ def test_localized_build(bs_bin: Path, installer_bin: Path, loc_path: Path) -> N
             check=True,
         )
         merged_data_win = game_dir / "data.win"
+        merged_strg = read_strg_count(merged_data_win)
+        assert merged_strg <= 65535, f"Localized merged STRG count {merged_strg} exceeded 65535!"
+        print(f"  PASS {loc_path.name}/strg_limit: STRG={merged_strg}/65535")
         test_cold_boot(bs_bin, merged_data_win, label_prefix="localized")
         test_settings_menu(bs_bin, merged_data_win, label_prefix="localized")
         test_overworld_sprint_quicksave(bs_bin, merged_data_win, label_prefix="localized")
+        test_console_rooms(bs_bin, merged_data_win, label_prefix="localized")
 
 
 def main() -> None:
@@ -470,6 +636,7 @@ def main() -> None:
     test_settings_menu(bs_bin, args.data_win)
     test_overworld_sprint_quicksave(bs_bin, args.data_win)
     test_widescreen_wide_room(bs_bin, args.data_win)
+    test_console_rooms(bs_bin, args.data_win)
 
     if args.localization:
         test_localized_build(bs_bin, args.installer_bin, args.localization)
