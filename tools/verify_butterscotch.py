@@ -35,7 +35,7 @@ MOD_SCRIPT_TAG_RE = re.compile(
 )
 ERROR_LINE_RE = re.compile(r"(?:^|\b)(?:Error:|FATAL|VM:\s*Error|Segmentation fault|Assertion failed)")
 
-REQUIRED_QOL_GLOBALS = (
+REQUIRED_MOD_GLOBALS = (
     "mod_prompt_override",
     "mod_sprint_enabled",
     "mod_fullscreen",
@@ -282,7 +282,7 @@ def find_instance_x(dump: dict, prefix: str = "obj_mainchara") -> float:
     raise KeyError(f"Could not inspect {prefix} x position in frame dump")
 
 
-def test_cold_boot(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+def test_cold_boot(bs_bin: Path, data_win: Path, label_prefix: str = "overed") -> None:
     label = f"{label_prefix}/cold_boot"
     with tempfile.TemporaryDirectory(prefix="ut_bs_cold_") as tmp:
         tmp_path = Path(tmp)
@@ -322,12 +322,12 @@ def test_cold_boot(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> N
         assert room_name == "room_intromenu", f"[{label}] Expected room_intromenu, got {room_name}"
 
         gvars = dump.get("globalVariables", {})
-        missing = [k for k in REQUIRED_QOL_GLOBALS if k not in gvars]
-        assert not missing, f"[{label}] Missing initialized QoL globals: {missing}"
+        missing = [k for k in REQUIRED_MOD_GLOBALS if k not in gvars]
+        assert not missing, f"[{label}] Missing initialized Overed globals: {missing}"
         print(f"  PASS {label}: room={room_name}, globals={len(gvars)}")
 
 
-def test_settings_menu(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+def test_settings_menu(bs_bin: Path, data_win: Path, label_prefix: str = "overed") -> None:
     label = f"{label_prefix}/settings_menu"
     with tempfile.TemporaryDirectory(prefix="ut_bs_settings_") as tmp:
         tmp_path = Path(tmp)
@@ -368,12 +368,12 @@ def test_settings_menu(bs_bin: Path, data_win: Path, label_prefix: str = "qol") 
         prompt_val = cp.get("Mod", "prompt_override").strip('"')
         disp_val = cp.get("Mod", "display_mode").strip('"')
         assert prompt_val != "0" or disp_val != "1", (
-            f"[{label}] Expected stepped QoL option to change config.ini (prompt_override={prompt_val}, display_mode={disp_val})"
+            f"[{label}] Expected stepped Overed option to change config.ini (prompt_override={prompt_val}, display_mode={disp_val})"
         )
         print(f"  PASS {label}: config.ini [Mod] prompt_override={prompt_val}, display_mode={disp_val}")
 
 
-def test_overworld_sprint_quicksave(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+def test_overworld_sprint_quicksave(bs_bin: Path, data_win: Path, label_prefix: str = "overed") -> None:
     label = f"{label_prefix}/overworld_sprint_quicksave"
 
     def run_overworld(*, hold_shift: bool, trigger_quicksave: bool) -> tuple[dict, bytes, bytes]:
@@ -441,7 +441,7 @@ def test_overworld_sprint_quicksave(bs_bin: Path, data_win: Path, label_prefix: 
     print(f"  PASS {label}: room=room_ruins7, 60fps_active=1, quicksave_saved={after_qs != before_qs}{dist_info}")
 
 
-def test_widescreen_wide_room(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+def test_widescreen_wide_room(bs_bin: Path, data_win: Path, label_prefix: str = "overed") -> None:
     label = f"{label_prefix}/widescreen_wide_room"
     with tempfile.TemporaryDirectory(prefix="ut_bs_wide_") as tmp:
         tmp_path = Path(tmp)
@@ -475,7 +475,7 @@ def test_widescreen_wide_room(bs_bin: Path, data_win: Path, label_prefix: str = 
         print(f"  PASS {label}: room=room_ruins10, wide_active=1, 60fps_active={gvars.get('mod_60fps_active')}")
 
 
-def test_console_rooms(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+def test_console_rooms(bs_bin: Path, data_win: Path, label_prefix: str = "overed") -> None:
     # 1. Xbox Dog Casino (slot machine + boxes + packed console text count)
     label_xbox = f"{label_prefix}/console_dog_casino"
     xbox_rm = get_room_index(data_win, "room_dogshrine_xbox")
@@ -587,7 +587,7 @@ def test_console_rooms(bs_bin: Path, data_win: Path, label_prefix: str = "qol") 
         print(f"  PASS {label_mew}: room=room_dogshrine_mewmew")
 
 
-def test_movement_key_remap(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+def test_movement_key_remap(bs_bin: Path, data_win: Path, label_prefix: str = "overed") -> None:
     label = f"{label_prefix}/movement_key_remap"
     with tempfile.TemporaryDirectory(prefix="ut_bs_mvremap_") as tmp:
         tmp_path = Path(tmp)
@@ -716,7 +716,7 @@ def test_localized_build(bs_bin: Path, installer_bin: Path, loc_path: Path) -> N
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run headless Butterscotch verification checks.")
-    parser.add_argument("--data-win", type=Path, default=DEFAULT_DATA_WIN, help="QoL data.win path")
+    parser.add_argument("--data-win", type=Path, default=DEFAULT_DATA_WIN, help="Overed data.win path")
     parser.add_argument(
         "--butterscotch-src",
         type=Path,
@@ -730,7 +730,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if not args.data_win.is_file():
-        raise SystemExit(f"QoL data.win not found at {args.data_win}")
+        raise SystemExit(f"Overed data.win not found at {args.data_win}")
 
     bs_bin = args.butterscotch_bin or ensure_butterscotch_bin(
         args.butterscotch_src, rebuild=args.rebuild_butterscotch

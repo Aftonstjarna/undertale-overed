@@ -37,14 +37,9 @@ fn main() {
     println!("cargo:rerun-if-changed={}", default_zip.display());
     println!("cargo:rerun-if-changed={}", default_sdl3_dll.display());
 
-    let patch_path = resolve_candidate(
-        &["UNDERTALE_OVERED_PATCH", "UNDERTALE_QOL_PATCH"],
-        &default_patch,
-    );
-    let patch_manifest_path = resolve_candidate(
-        &["UNDERTALE_OVERED_MANIFEST", "UNDERTALE_QOL_MANIFEST"],
-        &default_manifest,
-    );
+    let patch_path = resolve_candidate(&["UNDERTALE_OVERED_PATCH"], &default_patch);
+    let patch_manifest_path =
+        resolve_candidate(&["UNDERTALE_OVERED_MANIFEST"], &default_manifest);
 
     if let (Some(patch), Some(manifest)) = (patch_path, patch_manifest_path) {
         println!("cargo:rerun-if-changed={}", patch.display());
@@ -54,10 +49,7 @@ fn main() {
         println!("cargo:rustc-env=EMBEDDED_MANIFEST_PATH={}", manifest.display());
     }
 
-    if let Some(zip_path) = resolve_candidate(
-        &["UNDERTALE_OVERED_GMLOADER_ZIP", "UNDERTALE_QOL_GMLOADER_ZIP"],
-        &default_zip,
-    ) {
+    if let Some(zip_path) = resolve_candidate(&["UNDERTALE_OVERED_GMLOADER_ZIP"], &default_zip) {
         println!("cargo:rerun-if-changed={}", zip_path.display());
         println!("cargo:rustc-cfg=has_embedded_gmloader_zip");
         println!(

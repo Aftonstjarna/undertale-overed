@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 UNDERTALE_REF_DIR = Path(os.environ.get("UNDERTALE_REF_DIR", str(REPO_ROOT.parent)))
-RUN_MOD_ZIP = UNDERTALE_REF_DIR / "example mods" / "run_mod_d3ec5.zip"
+RUN_MOD_ZIP = Path(os.environ.get("RUN_MOD_ZIP", str(UNDERTALE_REF_DIR / "run_mod.zip")))
 
 TEXTURES_DIR = REPO_ROOT / "mod" / "mods" / "textures"
 PROPS_DIR = REPO_ROOT / "mod" / "mods" / "config" / "textures_properties"

@@ -2180,15 +2180,15 @@ mod tests {
     }
 
     #[test]
-    fn parses_real_ptbr_localization_if_present() {
-        let Some(ptbr_var) = std::env::var_os("UNDERTALE_PTBR_DATA_WIN") else {
+    fn parses_real_localization_if_present() {
+        let Some(loc_var) = std::env::var_os("UNDERTALE_TEST_LOCALIZATION_DATA_WIN") else {
             return;
         };
-        let ptbr = Path::new(&ptbr_var);
-        if ptbr.is_file() {
-            validate_localization_file(ptbr).unwrap();
-            let bytes = std::fs::read(ptbr).unwrap();
-            let loc = GmsData::parse(&bytes).expect("GmsData::parse on ut-ptbr");
+        let loc_path = Path::new(&loc_var);
+        if loc_path.is_file() {
+            validate_localization_file(loc_path).unwrap();
+            let bytes = std::fs::read(loc_path).unwrap();
+            let loc = GmsData::parse(&bytes).expect("GmsData::parse on localization data.win");
             assert_eq!(loc.wad_version, 16);
             assert_eq!(loc.sprites.len(), 2583);
             assert_eq!(loc.fonts.len(), 20);
@@ -2200,24 +2200,24 @@ mod tests {
     }
 
     #[test]
-    fn identity_rebuild_matches_qol_data_win() {
-        let qol_path = Path::new("../build/verify_env/data.win");
-        if !qol_path.is_file() {
+    fn identity_rebuild_matches_mod_data_win() {
+        let mod_path = Path::new("../build/verify_env/data.win");
+        if !mod_path.is_file() {
             return;
         }
-        let qol_bytes = std::fs::read(qol_path).unwrap();
-        let qol = GmsData::parse(&qol_bytes).unwrap();
-        let rebuilt = identity_rebuild(&qol, &qol_bytes).unwrap();
-        assert_eq!(rebuilt.len(), qol_bytes.len(), "Identity rebuild size mismatch");
-        if rebuilt != qol_bytes {
+        let mod_bytes = std::fs::read(mod_path).unwrap();
+        let mod_data = GmsData::parse(&mod_bytes).unwrap();
+        let rebuilt = identity_rebuild(&mod_data, &mod_bytes).unwrap();
+        assert_eq!(rebuilt.len(), mod_bytes.len(), "Identity rebuild size mismatch");
+        if rebuilt != mod_bytes {
             let diff_pos = rebuilt
                 .iter()
-                .zip(qol_bytes.iter())
+                .zip(mod_bytes.iter())
                 .position(|(a, b)| a != b)
                 .unwrap();
             panic!(
                 "Identity rebuild first byte mismatch at 0x{diff_pos:08X} (got 0x{:02X}, expected 0x{:02X})",
-                rebuilt[diff_pos], qol_bytes[diff_pos]
+                rebuilt[diff_pos], mod_bytes[diff_pos]
             );
         }
         verify_gms14_structure(&rebuilt);
@@ -2228,7 +2228,7 @@ mod tests {
         let qol_path = Path::new("../build/verify_env/data.win");
         let (Some(van_var), Some(ptbr_var)) = (
             std::env::var_os("UNDERTALE_VANILLA_BAK"),
-            std::env::var_os("UNDERTALE_PTBR_DATA_WIN"),
+            std::env::var_os("UNDERTALE_TEST_LOCALIZATION_DATA_WIN"),
         ) else {
             return;
         };

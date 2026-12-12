@@ -27,21 +27,21 @@ STEAM_UNDERTALE_DIR = Path(
 VANILLA_SHA256 = "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
 
 XBOX_PORT_DIR = Path(
-    os.environ.get("XBOX_PORT_DIR", str(REF_ROOT / "example mods" / "UT XBOX PC PORT"))
+    os.environ.get("XBOX_PORT_DIR", str(REF_ROOT / "UT XBOX PC PORT"))
 )
 XBOX_XDELTA = XBOX_PORT_DIR / "ut_xbox_fix_pcport.xdelta"
 XBOX_MUSIC_OGG = XBOX_PORT_DIR / "mus_dogshrine_xbox.ogg"
 
 SWITCH_ROMFS_DIR = Path(
-    os.environ.get("SWITCH_ROMFS_DIR", str(REF_ROOT / "example mods" / "Undertale -NSP-" / "romfs"))
+    os.environ.get("SWITCH_ROMFS_DIR", str(REF_ROOT / "Undertale-Switch" / "romfs"))
 )
 LOCAL_BONUS_DIRS = tuple(
     p
     for p in (
         Path(os.environ.get("UNDERTALE_OST_BONUS_DIR", "")),
         Path(os.environ.get("UNDERTALE_OST_DIR", "")),
-        Path.home() / "Music" / "rufin" / "Toby Fox" / "UNDERTALE Soundtrack Bonus",
-        Path.home() / "Music" / "rufin" / "Toby Fox" / "UNDERTALE Soundtrack",
+        Path.home() / "Music" / "Toby Fox" / "UNDERTALE Soundtrack Bonus",
+        Path.home() / "Music" / "Toby Fox" / "UNDERTALE Soundtrack",
     )
     if str(p) not in ("", ".")
 )
@@ -598,7 +598,7 @@ def extract_wav_audio(xbox: GmsWad) -> list[str]:
 
 def main() -> None:
     if not XBOX_XDELTA.is_file() or not XBOX_MUSIC_OGG.is_file():
-        print("Console dump not found in example mods; skipping console asset extraction.")
+        print("Console reference files not found (set XBOX_PORT_DIR); skipping console asset extraction.")
         return
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)

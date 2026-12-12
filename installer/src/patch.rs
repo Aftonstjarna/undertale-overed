@@ -875,7 +875,7 @@ mod tests {
             &InstalledMeta {
                 mod_version: "0.1.0".to_string(),
                 installed_sha256: sha256_bytes(&merged),
-                localization_name: Some("ut-ptbr/data.win".to_string()),
+                localization_name: Some("loc-example/data.win".to_string()),
                 localization_sha256: Some("abc".to_string()),
             },
         )
@@ -885,7 +885,7 @@ mod tests {
         assert_eq!(insp.state, InstallState::ModInstalled);
         assert_eq!(
             insp.installed_localization.as_deref(),
-            Some("ut-ptbr/data.win")
+            Some("loc-example/data.win")
         );
     }
 

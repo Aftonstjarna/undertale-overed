@@ -19,7 +19,7 @@ REF_ROOT = Path(os.environ.get("UNDERTALE_REF_DIR", str(REPO_ROOT.parent)))
 GMLOADER_ZIP = Path(
     os.environ.get(
         "GMLOADER_ZIP",
-        str(REF_ROOT / "example mods" / "GMLoader-11-1-0-8-1747684356.zip"),
+        str(REF_ROOT / "GMLoader.zip"),
     )
 )
 STEAM_UNDERTALE_DIR = Path(
@@ -496,8 +496,10 @@ def verify_patched_data() -> None:
 DEFAULT_BUTTERSCOTCH_SRC = Path(
     os.environ.get("BUTTERSCOTCH_SRC", str(REF_ROOT / "Butterscotch"))
 )
-DEFAULT_PTBR_DATA_WIN = Path(
-    os.environ.get("UNDERTALE_PTBR_DATA_WIN", str(REF_ROOT / "ut-ptbr" / "data.win"))
+DEFAULT_LOC_DATA_WIN = (
+    Path(os.environ["UNDERTALE_LOC_DATA_WIN"])
+    if os.environ.get("UNDERTALE_LOC_DATA_WIN")
+    else None
 )
 
 
@@ -626,7 +628,9 @@ def main() -> None:
         installer_bin = build_installer()
         if not args.skip_headless:
             loc_path = args.localization or (
-                DEFAULT_PTBR_DATA_WIN if DEFAULT_PTBR_DATA_WIN.is_file() else None
+                DEFAULT_LOC_DATA_WIN
+                if DEFAULT_LOC_DATA_WIN is not None and DEFAULT_LOC_DATA_WIN.is_file()
+                else None
             )
             if loc_path is not None:
                 verify_headless_runtime(

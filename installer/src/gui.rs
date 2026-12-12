@@ -20,17 +20,17 @@ use crate::patch::{
 };
 use crate::steam::{detect_save_dir, detect_undertale_installs, infer_steam_root, UndertaleInstall};
 
-// Palette extracted in taste/undertale-menu/index.html (:root tokens)
-const TASTE_GROUND: Color32 = Color32::from_rgb(0x00, 0x00, 0x00);
-const TASTE_INK: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
-const TASTE_INK_SOFT: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
-const TASTE_ACCENT: Color32 = Color32::from_rgb(0xFF, 0xFF, 0x00);
-const TASTE_CURSOR: Color32 = Color32::from_rgb(0xFF, 0x00, 0x00);
-const TASTE_OK: Color32 = Color32::from_rgb(0x22, 0xB1, 0x4C);
-const TASTE_STONE: Color32 = Color32::from_rgb(0x61, 0x2C, 0x61);
-const TASTE_STONE_MID: Color32 = Color32::from_rgb(0x49, 0x1E, 0x49);
-const TASTE_STONE_DARK: Color32 = Color32::from_rgb(0x30, 0x16, 0x30);
-const TASTE_RULE_DARK: Color32 = Color32::from_rgb(0x2B, 0x2B, 0x33);
+// Undertale menu color palette
+const PALETTE_GROUND: Color32 = Color32::from_rgb(0x00, 0x00, 0x00);
+const PALETTE_INK: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
+const PALETTE_INK_SOFT: Color32 = Color32::from_rgb(0x80, 0x80, 0x80);
+const PALETTE_ACCENT: Color32 = Color32::from_rgb(0xFF, 0xFF, 0x00);
+const PALETTE_CURSOR: Color32 = Color32::from_rgb(0xFF, 0x00, 0x00);
+const PALETTE_OK: Color32 = Color32::from_rgb(0x22, 0xB1, 0x4C);
+const PALETTE_STONE: Color32 = Color32::from_rgb(0x61, 0x2C, 0x61);
+const PALETTE_STONE_MID: Color32 = Color32::from_rgb(0x49, 0x1E, 0x49);
+const PALETTE_STONE_DARK: Color32 = Color32::from_rgb(0x30, 0x16, 0x30);
+const PALETTE_RULE_DARK: Color32 = Color32::from_rgb(0x2B, 0x2B, 0x33);
 
 const FONT_PIXEL_REGULAR: &[u8] = include_bytes!("../assets/fonts/PixelifySans-Regular.ttf");
 const FONT_PIXEL_BOLD: &[u8] = include_bytes!("../assets/fonts/PixelifySans-Bold.ttf");
@@ -75,7 +75,7 @@ enum UiEvent {
     PickedSoundtrackDir(Option<PathBuf>),
 }
 
-pub fn build_taste_fonts() -> FontDefinitions {
+pub fn build_pixel_fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert(
         "pixel_regular".to_owned(),
@@ -154,8 +154,8 @@ fn font_micro(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("micro".into()))
 }
 
-fn configure_taste_style(ctx: &egui::Context) {
-    ctx.set_fonts(build_taste_fonts());
+fn configure_ui_style(ctx: &egui::Context) {
+    ctx.set_fonts(build_pixel_fonts());
 
     let mut style = (*ctx.style()).clone();
     style.animation_time = 0.0;
@@ -171,37 +171,37 @@ fn configure_taste_style(ctx: &egui::Context) {
         .insert(TextStyle::Heading, font_pixel_bold(22.0));
 
     let mut visuals = egui::Visuals::dark();
-    visuals.panel_fill = TASTE_GROUND;
-    visuals.window_fill = TASTE_GROUND;
-    visuals.extreme_bg_color = TASTE_GROUND;
-    visuals.faint_bg_color = TASTE_GROUND;
-    visuals.code_bg_color = TASTE_GROUND;
+    visuals.panel_fill = PALETTE_GROUND;
+    visuals.window_fill = PALETTE_GROUND;
+    visuals.extreme_bg_color = PALETTE_GROUND;
+    visuals.faint_bg_color = PALETTE_GROUND;
+    visuals.code_bg_color = PALETTE_GROUND;
     visuals.window_rounding = Rounding::ZERO;
     visuals.menu_rounding = Rounding::ZERO;
     visuals.window_shadow = egui::epaint::Shadow::NONE;
     visuals.popup_shadow = egui::epaint::Shadow::NONE;
-    visuals.window_stroke = Stroke::new(4.0_f32, TASTE_INK);
-    visuals.selection.bg_fill = TASTE_STONE;
-    visuals.selection.stroke = Stroke::new(2.0_f32, TASTE_ACCENT);
-    visuals.hyperlink_color = TASTE_ACCENT;
-    visuals.warn_fg_color = TASTE_ACCENT;
-    visuals.error_fg_color = TASTE_CURSOR;
+    visuals.window_stroke = Stroke::new(4.0_f32, PALETTE_INK);
+    visuals.selection.bg_fill = PALETTE_STONE;
+    visuals.selection.stroke = Stroke::new(2.0_f32, PALETTE_ACCENT);
+    visuals.hyperlink_color = PALETTE_ACCENT;
+    visuals.warn_fg_color = PALETTE_ACCENT;
+    visuals.error_fg_color = PALETTE_CURSOR;
 
     let configure_widget =
         |w: &mut egui::style::WidgetVisuals, border_color: Color32, text_color: Color32| {
-            w.bg_fill = TASTE_GROUND;
-            w.weak_bg_fill = TASTE_GROUND;
+            w.bg_fill = PALETTE_GROUND;
+            w.weak_bg_fill = PALETTE_GROUND;
             w.bg_stroke = Stroke::new(2.0_f32, border_color);
             w.fg_stroke = Stroke::new(2.0_f32, text_color);
             w.rounding = Rounding::ZERO;
             w.expansion = 0.0;
         };
 
-    configure_widget(&mut visuals.widgets.noninteractive, TASTE_RULE_DARK, TASTE_INK);
-    configure_widget(&mut visuals.widgets.inactive, TASTE_INK, TASTE_INK);
-    configure_widget(&mut visuals.widgets.hovered, TASTE_ACCENT, TASTE_ACCENT);
-    configure_widget(&mut visuals.widgets.active, TASTE_ACCENT, TASTE_ACCENT);
-    configure_widget(&mut visuals.widgets.open, TASTE_ACCENT, TASTE_ACCENT);
+    configure_widget(&mut visuals.widgets.noninteractive, PALETTE_RULE_DARK, PALETTE_INK);
+    configure_widget(&mut visuals.widgets.inactive, PALETTE_INK, PALETTE_INK);
+    configure_widget(&mut visuals.widgets.hovered, PALETTE_ACCENT, PALETTE_ACCENT);
+    configure_widget(&mut visuals.widgets.active, PALETTE_ACCENT, PALETTE_ACCENT);
+    configure_widget(&mut visuals.widgets.open, PALETTE_ACCENT, PALETTE_ACCENT);
 
     style.visuals = visuals;
     style.spacing.item_spacing = Vec2::new(10.0, 10.0);
@@ -220,7 +220,7 @@ fn draw_pixel_heart(painter: &egui::Painter, top_left: Pos2, px_size: f32) {
                 painter.rect_filled(
                     Rect::from_min_size(p, Vec2::splat(px_size)),
                     Rounding::ZERO,
-                    TASTE_CURSOR,
+                    PALETTE_CURSOR,
                 );
             }
         }
@@ -235,12 +235,12 @@ fn draw_stone_divider(ui: &mut egui::Ui) {
     p.rect_filled(
         Rect::from_min_size(rect.min, Vec2::new(width, 2.0)),
         Rounding::ZERO,
-        TASTE_STONE,
+        PALETTE_STONE,
     );
     p.rect_filled(
         Rect::from_min_size(Pos2::new(rect.min.x, rect.min.y + 2.0), Vec2::new(width, 4.0)),
         Rounding::ZERO,
-        TASTE_STONE_DARK,
+        PALETTE_STONE_DARK,
     );
 
     let mut x = rect.min.x;
@@ -249,7 +249,7 @@ fn draw_stone_divider(ui: &mut egui::Ui) {
         p.rect_filled(
             Rect::from_min_size(Pos2::new(x, rect.min.y + 2.0), Vec2::new(block_w, 4.0)),
             Rounding::ZERO,
-            TASTE_STONE_MID,
+            PALETTE_STONE_MID,
         );
         x += 32.0;
     }
@@ -257,13 +257,13 @@ fn draw_stone_divider(ui: &mut egui::Ui) {
     p.rect_filled(
         Rect::from_min_size(Pos2::new(rect.min.x, rect.min.y + 6.0), Vec2::new(width, 2.0)),
         Rounding::ZERO,
-        TASTE_STONE,
+        PALETTE_STONE,
     );
 }
 
 fn draw_status_tag(ui: &mut egui::Ui, label: &str, color: Color32) {
     egui::Frame::none()
-        .fill(TASTE_GROUND)
+        .fill(PALETTE_GROUND)
         .stroke(Stroke::new(2.0_f32, color))
         .rounding(Rounding::ZERO)
         .inner_margin(egui::Margin::symmetric(8.0, 4.0))
@@ -285,7 +285,7 @@ fn draw_dark_rule(ui: &mut egui::Ui) {
     let width = ui.available_width().max(32.0);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 2.0), Sense::hover());
     ui.painter()
-        .rect_filled(rect, Rounding::ZERO, TASTE_RULE_DARK);
+        .rect_filled(rect, Rounding::ZERO, PALETTE_RULE_DARK);
 }
 
 fn mode_choice_button(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
@@ -294,12 +294,12 @@ fn mode_choice_button(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::R
     } else {
         font_pixel(18.0)
     };
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), TASTE_INK);
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), PALETTE_INK);
     let desired = Vec2::new(galley.size().x + 34.0, galley.size().y.max(20.0) + 10.0);
     let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
 
     let active = selected || resp.hovered();
-    let text_color = if active { TASTE_ACCENT } else { TASTE_INK };
+    let text_color = if active { PALETTE_ACCENT } else { PALETTE_INK };
     let draw_font = if active { font_pixel_bold(18.0) } else { font };
     let y_shift = if resp.is_pointer_button_down_on() {
         2.0
@@ -309,7 +309,7 @@ fn mode_choice_button(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::R
 
     if resp.has_focus() {
         ui.painter()
-            .rect_stroke(rect, Rounding::ZERO, Stroke::new(2.0_f32, TASTE_ACCENT));
+            .rect_stroke(rect, Rounding::ZERO, Stroke::new(2.0_f32, PALETTE_ACCENT));
     }
 
     if active {
@@ -333,7 +333,7 @@ fn primary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Respon
     let font = font_pixel_bold(17.0);
     let galley = ui
         .painter()
-        .layout_no_wrap(label.to_owned(), font.clone(), TASTE_ACCENT);
+        .layout_no_wrap(label.to_owned(), font.clone(), PALETTE_ACCENT);
     let desired = Vec2::new(galley.size().x + 28.0, galley.size().y + 16.0);
     let sense = if enabled {
         Sense::click()
@@ -343,11 +343,11 @@ fn primary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Respon
     let (rect, resp) = ui.allocate_exact_size(desired, sense);
 
     let (fill, border, fg) = if !enabled {
-        (TASTE_GROUND, TASTE_RULE_DARK, TASTE_INK_SOFT)
+        (PALETTE_GROUND, PALETTE_RULE_DARK, PALETTE_INK_SOFT)
     } else if resp.hovered() {
-        (TASTE_ACCENT, TASTE_ACCENT, TASTE_GROUND)
+        (PALETTE_ACCENT, PALETTE_ACCENT, PALETTE_GROUND)
     } else {
-        (TASTE_GROUND, TASTE_ACCENT, TASTE_ACCENT)
+        (PALETTE_GROUND, PALETTE_ACCENT, PALETTE_ACCENT)
     };
 
     ui.painter().rect_filled(rect, Rounding::ZERO, fill);
@@ -355,7 +355,7 @@ fn primary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Respon
         .rect_stroke(rect, Rounding::ZERO, Stroke::new(2.0_f32, border));
     if resp.has_focus() {
         ui.painter()
-            .rect_stroke(rect.expand(3.0), Rounding::ZERO, Stroke::new(2.0_f32, TASTE_INK));
+            .rect_stroke(rect.expand(3.0), Rounding::ZERO, Stroke::new(2.0_f32, PALETTE_INK));
     }
 
     let y_shift = if enabled && resp.is_pointer_button_down_on() {
@@ -377,7 +377,7 @@ fn secondary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Resp
     let font = font_pixel(16.0);
     let galley = ui
         .painter()
-        .layout_no_wrap(label.to_owned(), font.clone(), TASTE_INK);
+        .layout_no_wrap(label.to_owned(), font.clone(), PALETTE_INK);
     let desired = Vec2::new(galley.size().x + 24.0, galley.size().y + 16.0);
     let sense = if enabled {
         Sense::click()
@@ -387,19 +387,19 @@ fn secondary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Resp
     let (rect, resp) = ui.allocate_exact_size(desired, sense);
 
     let (border, fg) = if !enabled {
-        (TASTE_RULE_DARK, TASTE_INK_SOFT)
+        (PALETTE_RULE_DARK, PALETTE_INK_SOFT)
     } else if resp.hovered() {
-        (TASTE_ACCENT, TASTE_ACCENT)
+        (PALETTE_ACCENT, PALETTE_ACCENT)
     } else {
-        (TASTE_INK, TASTE_INK)
+        (PALETTE_INK, PALETTE_INK)
     };
 
-    ui.painter().rect_filled(rect, Rounding::ZERO, TASTE_GROUND);
+    ui.painter().rect_filled(rect, Rounding::ZERO, PALETTE_GROUND);
     ui.painter()
         .rect_stroke(rect, Rounding::ZERO, Stroke::new(2.0_f32, border));
     if resp.has_focus() {
         ui.painter()
-            .rect_stroke(rect.expand(3.0), Rounding::ZERO, Stroke::new(2.0_f32, TASTE_ACCENT));
+            .rect_stroke(rect.expand(3.0), Rounding::ZERO, Stroke::new(2.0_f32, PALETTE_ACCENT));
     }
 
     let y_shift = if enabled && resp.is_pointer_button_down_on() {
@@ -942,7 +942,7 @@ impl eframe::App for InstallerApp {
             .show_separator_line(false)
             .frame(
                 egui::Frame::none()
-                    .fill(TASTE_GROUND)
+                    .fill(PALETTE_GROUND)
                     .inner_margin(egui::Margin {
                         left: 20.0,
                         right: 20.0,
@@ -959,12 +959,12 @@ impl eframe::App for InstallerApp {
                     ui.label(
                         egui::RichText::new("Undertale Overed Installer")
                             .font(font_pixel_bold(22.0))
-                            .color(TASTE_INK),
+                            .color(PALETTE_INK),
                     );
                     ui.label(
                         egui::RichText::new(platform_tag)
                             .font(font_micro(11.0))
-                            .color(TASTE_INK_SOFT),
+                            .color(PALETTE_INK_SOFT),
                     );
                 });
                 draw_stone_divider(ui);
@@ -974,7 +974,7 @@ impl eframe::App for InstallerApp {
             .show_separator_line(false)
             .frame(
                 egui::Frame::none()
-                    .fill(TASTE_GROUND)
+                    .fill(PALETTE_GROUND)
                     .inner_margin(egui::Margin {
                         left: 20.0,
                         right: 20.0,
@@ -994,7 +994,7 @@ impl eframe::App for InstallerApp {
                                 " · PC STEAM V1.08"
                             ))
                                 .font(font_micro(10.0))
-                                .color(TASTE_INK_SOFT),
+                                .color(PALETTE_INK_SOFT),
                         )
                         .wrap(),
                     );
@@ -1004,7 +1004,7 @@ impl eframe::App for InstallerApp {
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::none()
-                    .fill(TASTE_GROUND)
+                    .fill(PALETTE_GROUND)
                     .inner_margin(egui::Margin::symmetric(20.0, 10.0)),
             )
             .show(ctx, |ui| {
@@ -1029,7 +1029,7 @@ impl eframe::App for InstallerApp {
                                     ui.label(
                                         egui::RichText::new("STEAM:")
                                             .font(font_micro(11.0))
-                                            .color(TASTE_INK_SOFT),
+                                            .color(PALETTE_INK_SOFT),
                                     );
                                     let current_label = self
                                         .detected
@@ -1118,8 +1118,8 @@ impl eframe::App for InstallerApp {
                         let box_inner_w = (row_w - 40.0).max(160.0);
                         ui.allocate_ui(Vec2::new(row_w, 0.0), |ui| {
                             egui::Frame::none()
-                                .fill(TASTE_GROUND)
-                                .stroke(Stroke::new(4.0_f32, TASTE_INK))
+                                .fill(PALETTE_GROUND)
+                                .stroke(Stroke::new(4.0_f32, PALETTE_INK))
                                 .rounding(Rounding::ZERO)
                                 .inner_margin(egui::Margin::symmetric(16.0, 14.0))
                                 .show(ui, |ui| {
@@ -1133,14 +1133,14 @@ impl eframe::App for InstallerApp {
                                             ui.label(
                                                 egui::RichText::new("* Working...")
                                                     .font(font_pixel(17.0))
-                                                    .color(TASTE_ACCENT),
+                                                    .color(PALETTE_ACCENT),
                                             );
                                         });
                                     } else if let Some(insp) = &self.inspection {
                                         let (tag_label, tag_color, line, note) = match insp.state {
                                             InstallState::VanillaReady => (
                                                 "READY",
-                                                TASTE_OK,
+                                                PALETTE_OK,
                                                 "* Vanilla data.win v1.08 verified. Ready to patch.",
                                                 "Original file will be copied to data.win.vanilla.bak before patching.",
                                             ),
@@ -1149,14 +1149,14 @@ impl eframe::App for InstallerApp {
                                                     let _ = loc_name;
                                                     (
                                                         "PATCHED + LOC",
-                                                        TASTE_ACCENT,
+                                                        PALETTE_ACCENT,
                                                         "* Undertale Overed + localization is active.",
                                                         "Restore Vanilla anytime using your verified backup.",
                                                     )
                                                 } else {
                                                     (
                                                         "PATCHED",
-                                                        TASTE_ACCENT,
+                                                        PALETTE_ACCENT,
                                                         "* Undertale Overed is active and verified.",
                                                         "Patched data.win matches this installer.",
                                                     )
@@ -1164,25 +1164,25 @@ impl eframe::App for InstallerApp {
                                             }
                                             InstallState::ModifiedWithVanillaBackup => (
                                                 "BACKUP FOUND",
-                                                TASTE_ACCENT,
+                                                PALETTE_ACCENT,
                                                 "* Modified data.win detected alongside a vanilla backup.",
                                                 "Choose Reinstall or Restore Vanilla below.",
                                             ),
                                             InstallState::LinuxNativeDepot => (
                                                 "WRONG DEPOT",
-                                                TASTE_CURSOR,
+                                                PALETTE_CURSOR,
                                                 "* Native Linux game.unx depot detected.",
                                                 "In Steam: Undertale -> Properties -> Compatibility -> Force Proton to install Windows data.win.",
                                             ),
                                             InstallState::UnknownDataWin => (
                                                 "UNRECOGNIZED",
-                                                TASTE_CURSOR,
+                                                PALETTE_CURSOR,
                                                 "* data.win does not match vanilla PC Steam v1.08.",
                                                 "Verify game files in Steam first, then pick any localization file below to merge it.",
                                             ),
                                             InstallState::MissingDataWin => (
                                                 "MISSING",
-                                                TASTE_CURSOR,
+                                                PALETTE_CURSOR,
                                                 "* data.win was not found in the selected folder.",
                                                 "Pick your Undertale installation directory above.",
                                             ),
@@ -1194,7 +1194,7 @@ impl eframe::App for InstallerApp {
                                                 ui.label(
                                                     egui::RichText::new(loc_name)
                                                         .font(font_micro(10.0))
-                                                        .color(TASTE_ACCENT),
+                                                        .color(PALETTE_ACCENT),
                                                 );
                                             }
                                             if let Some(hash) = &insp.data_win_sha256 {
@@ -1204,7 +1204,7 @@ impl eframe::App for InstallerApp {
                                                         &hash[..16]
                                                     ))
                                                     .font(font_micro(10.0))
-                                                    .color(TASTE_INK_SOFT),
+                                                    .color(PALETTE_INK_SOFT),
                                                 );
                                             }
                                             if let Some(bak) = &insp.backup_path {
@@ -1217,7 +1217,7 @@ impl eframe::App for InstallerApp {
                                                         "· BACKUP {bak_name}"
                                                     ))
                                                     .font(font_micro(10.0))
-                                                    .color(TASTE_OK),
+                                                    .color(PALETTE_OK),
                                                 );
                                             }
                                             if let Some(ost) = &insp.installed_soundtrack {
@@ -1227,14 +1227,14 @@ impl eframe::App for InstallerApp {
                                                         ost.album_name, ost.replaced_count
                                                     ))
                                                     .font(font_micro(10.0))
-                                                    .color(TASTE_ACCENT),
+                                                    .color(PALETTE_ACCENT),
                                                 );
                                             }
                                             if insp.has_sdl3_proxy {
                                                 ui.label(
                                                     egui::RichText::new("· SDL3 PAD")
                                                         .font(font_micro(10.0))
-                                                        .color(TASTE_OK),
+                                                        .color(PALETTE_OK),
                                                 );
                                             }
                                         });
@@ -1251,7 +1251,7 @@ impl eframe::App for InstallerApp {
                                             egui::Label::new(
                                                 egui::RichText::new(note)
                                                     .font(font_pixel(14.0))
-                                                    .color(TASTE_INK_SOFT),
+                                                    .color(PALETTE_INK_SOFT),
                                             )
                                             .wrap(),
                                         );
@@ -1262,7 +1262,7 @@ impl eframe::App for InstallerApp {
                                                     "* Select an Undertale folder to begin.",
                                                 )
                                                 .font(font_pixel(16.0))
-                                                .color(TASTE_INK_SOFT),
+                                                .color(PALETTE_INK_SOFT),
                                             )
                                             .wrap(),
                                         );
@@ -1273,7 +1273,7 @@ impl eframe::App for InstallerApp {
                                             egui::Label::new(
                                                 egui::RichText::new(format!("* ERROR: {err}"))
                                                     .font(font_pixel(14.0))
-                                                    .color(TASTE_CURSOR),
+                                                    .color(PALETTE_CURSOR),
                                             )
                                             .wrap(),
                                         );
@@ -1321,7 +1321,7 @@ impl eframe::App for InstallerApp {
                                             "* Patches data.win directly (no Wine or GMLoader needed on Linux or macOS).",
                                         )
                                         .font(font_pixel(14.0))
-                                        .color(TASTE_INK_SOFT),
+                                        .color(PALETTE_INK_SOFT),
                                     )
                                     .wrap(),
                                 );
@@ -1367,12 +1367,12 @@ impl eframe::App for InstallerApp {
                                             ui.label(
                                                 egui::RichText::new("LOC:")
                                                     .font(font_micro(10.0))
-                                                    .color(TASTE_INK_SOFT),
+                                                    .color(PALETTE_INK_SOFT),
                                             );
                                             let loc_color = if self.localization_path.is_some() {
-                                                TASTE_ACCENT
+                                                PALETTE_ACCENT
                                             } else {
-                                                TASTE_INK_SOFT
+                                                PALETTE_INK_SOFT
                                             };
                                             let mut lbl = ui.add(
                                                 egui::Label::new(
@@ -1397,7 +1397,7 @@ impl eframe::App for InstallerApp {
                                                 "* Combines translated text, fonts, and sprites from {loc_display} with Undertale Overed."
                                             ))
                                             .font(font_pixel(13.0))
-                                            .color(TASTE_ACCENT),
+                                            .color(PALETTE_ACCENT),
                                         )
                                         .wrap(),
                                     );
@@ -1439,12 +1439,12 @@ impl eframe::App for InstallerApp {
                                     ui.label(
                                         egui::RichText::new("OST:")
                                             .font(font_micro(10.0))
-                                            .color(TASTE_INK_SOFT),
+                                            .color(PALETTE_INK_SOFT),
                                     );
                                     let ost_color = if self.soundtrack_dir.is_some() {
-                                        TASTE_ACCENT
+                                        PALETTE_ACCENT
                                     } else {
-                                        TASTE_INK_SOFT
+                                        PALETTE_INK_SOFT
                                     };
                                     let mut lbl = ui.add(
                                         egui::Label::new(
@@ -1467,7 +1467,7 @@ impl eframe::App for InstallerApp {
                                 egui::Label::new(
                                     egui::RichText::new(format!("* {summary}"))
                                         .font(font_pixel(13.0))
-                                        .color(TASTE_ACCENT),
+                                        .color(PALETTE_ACCENT),
                                 )
                                 .wrap(),
                             );
@@ -1478,7 +1478,7 @@ impl eframe::App for InstallerApp {
                                 egui::Label::new(
                                     egui::RichText::new(format!("* {hint}"))
                                         .font(font_pixel(14.0))
-                                        .color(TASTE_OK),
+                                        .color(PALETTE_OK),
                                 )
                                 .wrap(),
                             );
@@ -1489,7 +1489,7 @@ impl eframe::App for InstallerApp {
                                         "* No bundled payload found; open Advanced options to select an external .bsdiff or .zip.",
                                     )
                                     .font(font_pixel(14.0))
-                                    .color(TASTE_ACCENT),
+                                    .color(PALETTE_ACCENT),
                                 )
                                 .wrap(),
                             );
@@ -1533,7 +1533,7 @@ impl eframe::App for InstallerApp {
                                         egui::Label::new(
                                             egui::RichText::new(label)
                                                 .font(font_pixel(13.0))
-                                                .color(TASTE_INK_SOFT),
+                                                .color(PALETTE_INK_SOFT),
                                         )
                                         .wrap(),
                                     );
@@ -1562,7 +1562,7 @@ impl eframe::App for InstallerApp {
                                         egui::Label::new(
                                             egui::RichText::new(label)
                                                 .font(font_pixel(13.0))
-                                                .color(TASTE_INK_SOFT),
+                                                .color(PALETTE_INK_SOFT),
                                         )
                                         .wrap(),
                                     );
@@ -1667,13 +1667,13 @@ impl eframe::App for InstallerApp {
                                         ui.label(
                                             egui::RichText::new("SAVES:")
                                                 .font(font_micro(10.0))
-                                                .color(TASTE_INK_SOFT),
+                                                .color(PALETTE_INK_SOFT),
                                         );
                                         ui.add(
                                             egui::Label::new(
                                                 egui::RichText::new(&path_str)
                                                     .font(font_pixel(13.0))
-                                                    .color(TASTE_INK),
+                                                    .color(PALETTE_INK),
                                             )
                                             .truncate(),
                                         )
@@ -1700,13 +1700,13 @@ impl eframe::App for InstallerApp {
                                         ui.label(
                                             egui::RichText::new("LAUNCH:")
                                                 .font(font_micro(10.0))
-                                                .color(TASTE_INK_SOFT),
+                                                .color(PALETTE_INK_SOFT),
                                         );
                                         ui.add(
                                             egui::Label::new(
                                                 egui::RichText::new(launch_opt)
                                                     .font(font_pixel(13.0))
-                                                    .color(TASTE_ACCENT),
+                                                    .color(PALETTE_ACCENT),
                                             )
                                             .truncate(),
                                         )
@@ -1721,7 +1721,7 @@ impl eframe::App for InstallerApp {
                                         "* Steam Deck / Linux: paste LAUNCH into Undertale -> Properties -> Launch Options so Proton uses the SDL3 controller proxy.",
                                     )
                                     .font(font_pixel(13.0))
-                                    .color(TASTE_INK_SOFT),
+                                    .color(PALETTE_INK_SOFT),
                                 )
                                 .wrap(),
                             );
@@ -1740,7 +1740,7 @@ impl eframe::App for InstallerApp {
                                         egui::Label::new(
                                             egui::RichText::new(format!("* {line}"))
                                                 .font(font_pixel(14.0))
-                                                .color(TASTE_INK_SOFT),
+                                                .color(PALETTE_INK_SOFT),
                                         )
                                         .wrap(),
                                     );
@@ -1841,7 +1841,7 @@ pub fn run_gui(
         "Undertale Overed Installer",
         options,
         Box::new(move |cc| {
-            configure_taste_style(&cc.egui_ctx);
+            configure_ui_style(&cc.egui_ctx);
             Ok(Box::new(InstallerApp::new(
                 initial_game_dir,
                 initial_soundtrack_dir,
@@ -1857,7 +1857,7 @@ mod tests {
 
     #[test]
     fn builds_embedded_pixel_fonts() {
-        let defs = build_taste_fonts();
+        let defs = build_pixel_fonts();
         assert!(defs.font_data.contains_key("pixel_regular"));
         assert!(defs.font_data.contains_key("pixel_bold"));
         assert!(defs.font_data.contains_key("micro"));

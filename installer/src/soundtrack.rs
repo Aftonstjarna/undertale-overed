@@ -1269,7 +1269,7 @@ pub fn detect_soundtrack_dirs(game_dir: Option<&Path>) -> Vec<PathBuf> {
         if !root.is_dir() {
             continue;
         }
-        // Depth 1..3 under Music/ so nested artist/album layouts like Music/rufin/Toby Fox/UNDERTALE Soundtrack are discovered quickly.
+        // Depth 1..3 under Music/ so nested artist/album layouts (e.g. Music/Toby Fox/UNDERTALE Soundtrack) are discovered quickly.
         let mut frontier = vec![root];
         for _depth in 0..3 {
             let mut next = Vec::new();
