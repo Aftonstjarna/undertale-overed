@@ -1,6 +1,6 @@
-# Undertale QoL Mod (GMLoader)
+# Undertale Overed
 
-A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life features to the Windows build:
+A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** that adds quality-of-life upgrades, console-exclusive content, and lossless soundtrack replacement to the Windows build:
 
 1. **Dynamic Controller Prompts with In-Game Stepper Override**
 2. **In-Game Achievements (based on the 30 PlayStation Trophies)**
@@ -47,7 +47,7 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 
 ### Sprint
 - Hold **Shift** (or your mapped Sprint key / controller button, defaulting to East / **B** / **Circle** on controller) while moving in the overworld to smoothly accelerate into a sprint using Frisk's custom 4-way running animation.
-- Collides safely against walls, preserves Waterfall dark silhouettes and puddle ripples/splashes, keeps the Waterfall umbrella animations intact, and can be toggled `ON` / `OFF` anytime from **QOL OPTIONS** in Title Screen Settings or Overworld `CFG`.
+- Collides safely against walls, preserves Waterfall dark silhouettes and puddle ripples/splashes, keeps the Waterfall umbrella animations intact, and can be toggled `ON` / `OFF` anytime from **OVERED** (`OVERED OPTIONS`) in Title Screen Settings or Overworld `CFG`.
 
 ### Display Modes & Console Borders
 - Choose between **4:3** (`640x480`), **16:9 BORDERS** (`960x540` with console-style framing), and **16:9 WIDE** (room-clamped widescreen camera on wide overworld maps, automatically falling back to borders on narrow rooms and battles) via **DISPLAY** in Settings or Overworld `CFG`.
@@ -60,27 +60,27 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 
 ### Visible Armor in the Overworld
 - Draws directional overworld overlays on Frisk for **Faded Ribbon**, **Manly Bandanna**, **Old Tutu**, **Cloudy Glasses**, **Stained Apron**, **Cowboy Hat**, **Heart Locket**, **The Locket**, and **Temmie Armor**, synchronized across walking, sprinting, Waterfall silhouettes, and water reflections.
-- Toggleable anytime under **QOL OPTIONS → VISIBLE ARMOR**.
+- Toggleable anytime under **OVERED → VISIBLE ARMOR**.
 
 ### 60 FPS Render Interpolation
 - Smooths overworld exploration and battle soul movement at 60 FPS while keeping authentic 30 Hz gameplay, cutscene, and boss attack timings.
-- Toggleable anytime under **QOL OPTIONS → 60 FPS**.
+- Toggleable anytime under **OVERED → 60 FPS**.
 
 ### Optional Vanilla Bug Fixes
 - Fixes several vanilla v1.08 issues (vertical top-border clamping typo on `obj_uborder.y`, Windows gamepad Blue Soul jump release and directional polling conflicts, stuck held direction keys on focus loss, and right-walk first-frame animation delay).
-- Toggleable anytime under **QOL OPTIONS → BUG FIXES**.
+- Toggleable anytime under **OVERED → BUG FIXES**.
 
 ### Press-to-Map Controls Menu
 - Open **CONTROLS** from Title Screen Settings or the Overworld `CFG` menu to remap **Confirm**, **Cancel**, **Menu**, **Sprint**, and **Quicksave** for both keyboard and controller.
 - Select any row and press Confirm, then press the desired key or controller button (or press `Esc` to cancel); **RESET DEFAULTS** restores the default bindings and saves them to `config.ini`.
 
 ### Fullscreen Toggle & Startup Persistence
-- Toggle **QOL OPTIONS → FULLSCREEN** (`< ON >` / `< OFF >`) from Title Screen Settings or the Overworld `CFG` menu, or press `F4` anytime.
+- Toggle **OVERED → FULLSCREEN** (`< ON >` / `< OFF >`) from Title Screen Settings or the Overworld `CFG` menu, or press `F4` anytime.
 - The current fullscreen state is saved to `config.ini` (`fullscreen` under `[Mod]`) and restored automatically when you launch the game again.
 
 ### Window Title Overlay (`TITLE HUD`)
 - Displays Undertale's live window caption (such as `UNDERTALE`, `UNDERTALE the Musical`, `Floweytale`, and event-specific title changes) in the top-left corner so caption gags remain visible in fullscreen and Gamescope / Steam Deck Gaming Mode.
-- Hides automatically when the window caption is blank or while holding `Esc` to quit, and can be toggled `ON` / `OFF` anytime via **QOL OPTIONS → TITLE HUD** (saved to `title_overlay` in `config.ini`).
+- Hides automatically when the window caption is blank or while holding `Esc` to quit, and can be toggled `ON` / `OFF` anytime via **OVERED → TITLE HUD** (saved to `title_overlay` in `config.ini`).
 
 ---
 
@@ -101,49 +101,50 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 
 ## Easy Installer (Windows, Linux, Steam Deck, macOS)
 
-The native Rust installer (`dist/undertale-qol-installer`) supports both a desktop GUI window and headless CLI commands, with two install methods:
+The native Rust installer (`dist/undertale-overed-installer`) supports both a desktop GUI window and headless CLI commands, with two install methods:
 
-- **Direct Patch (Recommended):** Applies the built-in `bsdiff` patch directly to `data.win` v1.08, verifies SHA-256 checksums, creates a verified `data.win.vanilla.bak` backup, and lets you uninstall cleanly back to vanilla. No Wine, Proton wrapper, or `GMLoader.exe` is required during installation on Linux, Steam Deck, or macOS. Optionally choose an existing Undertale v1.08 localization `data.win` (via GUI **Choose...** or CLI `--localization <FILE>`, supporting both standard IFF and older WinPack/TranslaTale localization builds) to merge translated dialogue, accented fonts, and localized sprites/textures directly with the QoL mod.
+- **Direct Patch (Recommended):** Applies the built-in `bsdiff` patch directly to `data.win` v1.08, verifies SHA-256 checksums, creates a verified `data.win.vanilla.bak` backup, and lets you uninstall cleanly back to vanilla. No Wine, Proton wrapper, or `GMLoader.exe` is required during installation on Linux, Steam Deck, or macOS. Optionally choose an existing Undertale v1.08 localization `data.win` (via GUI **Choose...** or CLI `--localization <FILE>`, supporting both standard IFF and older WinPack/TranslaTale localization builds) to merge translated dialogue, accented fonts, and localized sprites/textures directly with Undertale Overed.
 - **GMLoader Overlay:** Extracts the `mods/` archive into your Undertale folder for stacking with other GMLoader mods (and updates `AutoGameStart=false` in `GMLoader.ini` by default on Linux and macOS).
 - **Soundtrack Replacement (FLAC / Lossless OST, Pending Human Testing):** Optionally point the installer (`OST:` folder picker in GUI, or `--soundtrack <DIR>` / `replace-soundtrack` in CLI) at an Undertale FLAC/audio album folder (such as `UNDERTALE Soundtrack`). Requires `ffmpeg` on `PATH` and matches tracks by FLAC Vorbis metadata and filename across 121 in-game music tracks with OST timing, volume, splice, and pitch alignment (`libvorbis` `-q:a 9` by default). If your album includes **Mad Mew Mew** (or `mus_mewmew.*` / `mus_dogshrine_xbox.*`), it automatically writes `mus_mewmew.ogg` and switches the Mad Mew Mew battle to it in-game. Original `.ogg` files are backed up in `soundtrack.vanilla.bak/` and restored cleanly on uninstall or `replace-soundtrack --restore`.
 
 ### GUI Usage
 
-Launch `undertale-qol-installer` (double-click on desktop or run it from a terminal). It scans Steam's `libraryfolders.vdf` (including Steam Deck SD cards and Flatpak Steam) to pre-select your Undertale folder, shows whether `data.win` is vanilla or already modded, lets you pick optional localization (`LOC:`) and soundtrack album (`OST:`) paths, and provides **Install Mod**, **Replace Music**, and **Restore Vanilla** buttons.
+Launch `undertale-overed-installer` (double-click on desktop or run it from a terminal). It scans Steam's `libraryfolders.vdf` (including Steam Deck SD cards and Flatpak Steam) to pre-select your Undertale folder, shows whether `data.win` is vanilla or already modded, lets you pick optional localization (`LOC:`) and soundtrack album (`OST:`) paths, and provides **Install Mod**, **Replace Music**, and **Restore Vanilla** buttons.
 
 ### CLI Usage
 
 ```bash
 # List auto-detected Undertale folders and save/config directories
-./undertale-qol-installer detect
+./undertale-overed-installer detect
 
 # Check current mod and backup state
-./undertale-qol-installer status
+./undertale-overed-installer status
 
 # Install directly into auto-detected Undertale (or pass --game-dir <DIR>)
-./undertale-qol-installer install
+./undertale-overed-installer install
 
 # Install merged with an existing Undertale v1.08 localization data.win
-./undertale-qol-installer install --localization /path/to/localization/data.win
+./undertale-overed-installer install --localization /path/to/localization/data.win
 
 # Install mod and replace music from a local FLAC/audio album folder
-./undertale-qol-installer install --soundtrack "/path/to/UNDERTALE Soundtrack"
+./undertale-overed-installer install --soundtrack "/path/to/UNDERTALE Soundtrack"
 
 # Replace or restore soundtrack tracks standalone without touching data.win
-./undertale-qol-installer replace-soundtrack --soundtrack "/path/to/UNDERTALE Soundtrack"
-./undertale-qol-installer replace-soundtrack --restore
+./undertale-overed-installer replace-soundtrack --soundtrack "/path/to/UNDERTALE Soundtrack"
+./undertale-overed-installer replace-soundtrack --restore
 
 # Restore vanilla data.win (and any backed-up soundtrack tracks) from verified backup
-./undertale-qol-installer uninstall
+./undertale-overed-installer uninstall
 
 # Alternatively, extract the GMLoader mods/ overlay for stacking with other mods
-./undertale-qol-installer install --mode gmloader
+./undertale-overed-installer install --mode gmloader
 ```
 
 ### Linux & Steam Deck Notes
 
-- **Use the Windows build via Proton:** In Steam, open **Undertale → Properties → Compatibility** and enable **Force the use of a specific Steam Play compatibility tool** (e.g., Proton 10.0 or Proton Experimental) so Steam installs `data.win` (v1.08) rather than the incompatible `assets/game.unx` depot. After switching, run **Direct Patch** natively in `undertale-qol-installer` and launch Undertale from Steam.
+- **Use the Windows build via Proton:** In Steam, open **Undertale → Properties → Compatibility** and enable **Force the use of a specific Steam Play compatibility tool** (e.g., Proton 10.0 or Proton Experimental) so Steam installs `data.win` (v1.08) rather than the incompatible `assets/game.unx` depot. After switching, run **Direct Patch** natively in `undertale-overed-installer` and launch Undertale from Steam.
 - **FLAC soundtrack replacement:** Make sure `ffmpeg` is installed on your system (e.g., `ffmpeg` via your distribution package manager, Flatpak/Toolbox, or Homebrew on macOS / `winget install Gyan.FFmpeg` on Windows) before converting a FLAC OST folder.
+- **Desktop heart icon (Wayland / Linux):** To show the Undertale heart icon in Wayland task switchers and app launchers, copy `installer/assets/undertale-overed.png` to `~/.local/share/icons/hicolor/256x256/apps/` and `installer/assets/undertale-overed-installer.desktop` to `~/.local/share/applications/`.
 - **Steam Input & `AUTO` prompts:** With Steam Input active, Proton exposes controllers as XInput devices so `AUTO` selects Xbox prompts. Pick your controller style in the in-game **PROMPTS** menu or disable Steam Input for Undertale in Steam Properties.
 - **Save & config folder:** Under Proton, `config.ini` and `achievements.ini` are stored alongside your saves in `~/.local/share/Steam/steamapps/compatdata/391540/pfx/drive_c/users/steamuser/AppData/Local/UNDERTALE/`.
 
@@ -152,13 +153,13 @@ Launch `undertale-qol-installer` (double-click on desktop or run it from a termi
 ## Manual Installation (GMLoader)
 
 1. Install **GMLoader** (`v1.0.8` or compatible) into your Undertale PC Steam v1.08 game folder.
-2. Copy the `mods/` folder from `mod/mods` (or extract `dist/undertale-qol-gmloader.zip`) into your Undertale folder, merging with GMLoader's `mods/` directory, and ensure `CompilePostCSX=true` is enabled in `GMLoader.ini`.
+2. Copy the `mods/` folder from `mod/mods` (or extract `dist/undertale-overed-gmloader.zip`) into your Undertale folder, merging with GMLoader's `mods/` directory, and ensure `CompilePostCSX=true` is enabled in `GMLoader.ini`.
 3. Run `GMLoader.exe` once to patch `data.win` (GMLoader keeps your original file backed up as `backup.win`), then launch Undertale normally.
 
 ### Linux / Steam Deck (Proton)
 
 1. **Force Proton in Steam:** Open **Undertale → Properties → Compatibility** and enable **Force the use of a specific Steam Play compatibility tool** (e.g., Proton 10.0 or Proton Experimental). GMLoader patches the Windows `data.win` (v1.08); Undertale's older native Linux `assets/game.unx` depot is incompatible.
-2. **Patch from a terminal:** Extract GMLoader and `mods/` (from `mod/mods` or `dist/undertale-qol-gmloader.zip`) into `~/.local/share/Steam/steamapps/common/Undertale/`, set `AutoGameStart=false` and `CompilePostCSX=true` in `GMLoader.ini` so GMLoader skips launching `UNDERTALE.exe` outside Steam, and run `GMLoader.exe` once in an interactive terminal (it requires a real terminal for console input/title calls):
+2. **Patch from a terminal:** Extract GMLoader and `mods/` (from `mod/mods` or `dist/undertale-overed-gmloader.zip`) into `~/.local/share/Steam/steamapps/common/Undertale/`, set `AutoGameStart=false` and `CompilePostCSX=true` in `GMLoader.ini` so GMLoader skips launching `UNDERTALE.exe` outside Steam, and run `GMLoader.exe` once in an interactive terminal (it requires a real terminal for console input/title calls):
    ```bash
    cd ~/.local/share/Steam/steamapps/common/Undertale
    WINEPREFIX="$HOME/.local/share/Steam/steamapps/compatdata/391540/pfx" \
@@ -183,10 +184,10 @@ python3 tools/generate_assets.py
 python3 tools/extract_console_assets.py
 
 # Build mod data.win, verify decompilation, package zip, generate bsdiff patch,
-# and compile the self-contained Rust installer into dist/undertale-qol-installer
+# and compile the self-contained Rust installer into dist/undertale-overed-installer
 python3 tools/build_and_verify.py --build-installer
 
-# Optionally run headless Butterscotch runtime checks against QoL and localized builds
+# Optionally run headless Butterscotch runtime checks against Overed and localized builds
 python3 tools/verify_butterscotch.py --localization /path/to/localization/data.win
 ```
 
@@ -198,7 +199,7 @@ cargo test --offline
 cargo build --release --locked
 ```
 
-When `dist/undertale-qol-v1.08.bsdiff`, `dist/patch-manifest.json`, and `dist/undertale-qol-gmloader.zip` are present before `cargo build`, `installer/build.rs` embeds them into the compiled `undertale-qol-installer` binary automatically.
+When `dist/undertale-overed-v1.08.bsdiff`, `dist/patch-manifest.json`, and `dist/undertale-overed-gmloader.zip` are present before `cargo build`, `installer/build.rs` embeds them into the compiled `undertale-overed-installer` binary automatically.
 
 ---
 

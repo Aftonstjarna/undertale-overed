@@ -1,8 +1,8 @@
 [package]
-name = "undertale-qol-installer"
+name = "undertale-overed-installer"
 version = "0.1.0"
 edition = "2021"
-description = "Cross-platform installer for Undertale QoL Mod (Windows, Linux, Steam Deck, macOS)"
+description = "Cross-platform installer for Undertale Overed (Windows, Linux, Steam Deck, macOS)"
 license = "MIT"
 
 [dependencies]

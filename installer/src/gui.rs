@@ -35,16 +35,24 @@ const FONT_PIXEL_REGULAR: &[u8] = include_bytes!("../assets/fonts/PixelifySans-R
 const FONT_PIXEL_BOLD: &[u8] = include_bytes!("../assets/fonts/PixelifySans-Bold.ttf");
 const FONT_MICRO: &[u8] = include_bytes!("../assets/fonts/Silkscreen-Regular.ttf");
 
-/// 8x8 pixel heart bitmap matching `taste/undertale-menu/index.html`.
-const HEART_BITMAP_8X8: [u8; 8] = [
-    0b0000_0000,
-    0b0110_0110,
-    0b0111_1110,
-    0b0111_1110,
-    0b0011_1100,
-    0b0001_1000,
-    0b0000_0000,
-    0b0000_0000,
+/// Pixel-exact 16x16 Undertale soul heart bitmap (`spr_heart`).
+const HEART_BITMAP_16X16: [u16; 16] = [
+    0b0011_0000_0000_1100,
+    0b0111_1100_0011_1110,
+    0b1111_1110_0111_1111,
+    0b1111_1110_0111_1111,
+    0b1111_1111_1111_1111,
+    0b1111_1111_1111_1111,
+    0b1111_1111_1111_1111,
+    0b1111_1111_1111_1111,
+    0b1111_1111_1111_1111,
+    0b1111_1111_1111_1111,
+    0b0011_1111_1111_1100,
+    0b0011_1111_1111_1100,
+    0b0000_1111_1111_0000,
+    0b0000_1111_1111_0000,
+    0b0000_0011_1100_0000,
+    0b0000_0011_1100_0000,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,13 +109,14 @@ pub fn build_taste_fonts() -> FontDefinitions {
 }
 
 pub fn make_heart_window_icon() -> IconData {
-    const SIZE: usize = 32;
+    const GRID: usize = 16;
     const SCALE: usize = 4;
+    const SIZE: usize = GRID * SCALE;
     let mut rgba = vec![0u8; SIZE * SIZE * 4];
 
-    for (by, row_bits) in HEART_BITMAP_8X8.iter().enumerate() {
-        for bx in 0..8usize {
-            if (row_bits >> (7 - bx)) & 1 == 1 {
+    for (by, row_bits) in HEART_BITMAP_16X16.iter().enumerate() {
+        for bx in 0..GRID {
+            if (row_bits >> (GRID - 1 - bx)) & 1 == 1 {
                 for dy in 0..SCALE {
                     for dx in 0..SCALE {
                         let px = bx * SCALE + dx;
@@ -198,9 +207,9 @@ fn configure_taste_style(ctx: &egui::Context) {
 }
 
 fn draw_pixel_heart(painter: &egui::Painter, top_left: Pos2, px_size: f32) {
-    for (y, row_bits) in HEART_BITMAP_8X8.iter().enumerate() {
-        for x in 0..8usize {
-            if (row_bits >> (7 - x)) & 1 == 1 {
+    for (y, row_bits) in HEART_BITMAP_16X16.iter().enumerate() {
+        for x in 0..16usize {
+            if (row_bits >> (15 - x)) & 1 == 1 {
                 let p = Pos2::new(
                     top_left.x + x as f32 * px_size,
                     top_left.y + y as f32 * px_size,
@@ -302,7 +311,7 @@ fn mode_choice_button(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::R
 
     if active {
         let heart_top = Pos2::new(rect.min.x + 6.0, rect.center().y - 8.0 + y_shift);
-        draw_pixel_heart(ui.painter(), heart_top, 2.0);
+        draw_pixel_heart(ui.painter(), heart_top, 1.0);
     }
 
     let text_galley = ui
@@ -925,9 +934,9 @@ impl eframe::App for InstallerApp {
                 ui.horizontal_wrapped(|ui| {
                     let (heart_rect, _) =
                         ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
-                    draw_pixel_heart(ui.painter(), heart_rect.min, 2.0);
+                    draw_pixel_heart(ui.painter(), heart_rect.min, 1.0);
                     ui.label(
-                        egui::RichText::new("Undertale QoL Installer")
+                        egui::RichText::new("Undertale Overed Installer")
                             .font(font_pixel_bold(22.0))
                             .color(TASTE_INK),
                     );
@@ -959,7 +968,7 @@ impl eframe::App for InstallerApp {
                     ui.add(
                         egui::Label::new(
                             egui::RichText::new(concat!(
-                                "UNDERTALE QOL MOD V",
+                                "UNDERTALE OVERED V",
                                 env!("CARGO_PKG_VERSION"),
                                 " · PC STEAM V1.08"
                             ))
@@ -1120,14 +1129,14 @@ impl eframe::App for InstallerApp {
                                                     (
                                                         "PATCHED + LOC",
                                                         TASTE_ACCENT,
-                                                        "* Undertale QoL Mod + localization is active.",
+                                                        "* Undertale Overed + localization is active.",
                                                         "Restore Vanilla anytime using your verified backup.",
                                                     )
                                                 } else {
                                                     (
                                                         "PATCHED",
                                                         TASTE_ACCENT,
-                                                        "* Undertale QoL Mod is active and verified.",
+                                                        "* Undertale Overed is active and verified.",
                                                         "Patched data.win matches this installer.",
                                                     )
                                                 }
@@ -1357,7 +1366,7 @@ impl eframe::App for InstallerApp {
                                     ui.add(
                                         egui::Label::new(
                                             egui::RichText::new(format!(
-                                                "* Combines translated text, fonts, and sprites from {loc_display} with Undertale QoL Mod."
+                                                "* Combines translated text, fonts, and sprites from {loc_display} with Undertale Overed."
                                             ))
                                             .font(font_pixel(13.0))
                                             .color(TASTE_ACCENT),
@@ -1668,15 +1677,16 @@ pub fn run_gui(
 ) -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_app_id("undertale-overed-installer")
             .with_inner_size([660.0, 620.0])
             .with_min_inner_size([460.0, 420.0])
             .with_icon(Arc::new(make_heart_window_icon()))
-            .with_title("Undertale QoL Mod Installer"),
+            .with_title("Undertale Overed Installer"),
         ..Default::default()
     };
 
     eframe::run_native(
-        "Undertale QoL Mod Installer",
+        "Undertale Overed Installer",
         options,
         Box::new(move |cc| {
             configure_taste_style(&cc.egui_ctx);
@@ -1709,11 +1719,11 @@ mod tests {
     }
 
     #[test]
-    fn builds_32x32_pixel_heart_window_icon() {
+    fn builds_heart_window_icon() {
         let icon = make_heart_window_icon();
-        assert_eq!(icon.width, 32);
-        assert_eq!(icon.height, 32);
-        assert_eq!(icon.rgba.len(), 32 * 32 * 4);
+        assert_eq!(icon.width, 64);
+        assert_eq!(icon.height, 64);
+        assert_eq!(icon.rgba.len(), 64 * 64 * 4);
         let red_pixels = icon
             .rgba
             .chunks_exact(4)
@@ -1725,6 +1735,6 @@ mod tests {
             .filter(|px| px[3] == 0x00)
             .count();
         assert!(red_pixels > 0);
-        assert_eq!(red_pixels + transparent_pixels, 32 * 32);
+        assert_eq!(red_pixels + transparent_pixels, 64 * 64);
     }
 }

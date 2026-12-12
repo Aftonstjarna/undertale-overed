@@ -13,7 +13,8 @@ pub const VANILLA_V108_SHA256: &str =
 pub const VANILLA_V108_SIZE: u64 = 62_921_978;
 pub const INSTALLER_BACKUP_NAME: &str = "data.win.vanilla.bak";
 pub const GMLOADER_BACKUP_NAME: &str = "backup.win";
-pub const INSTALL_META_NAME: &str = "undertale-qol-install.json";
+pub const INSTALL_META_NAME: &str = "undertale-overed-install.json";
+const LEGACY_INSTALL_META_NAME: &str = "undertale-qol-install.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct InstalledMeta {
@@ -37,7 +38,7 @@ pub struct PatchManifest {
 impl PatchManifest {
     pub fn vanilla_default() -> Self {
         Self {
-            mod_name: "Undertale QoL Mod".to_string(),
+            mod_name: "Undertale Overed".to_string(),
             mod_version: env!("CARGO_PKG_VERSION").to_string(),
             vanilla_sha256: VANILLA_V108_SHA256.to_string(),
             vanilla_size: VANILLA_V108_SIZE,
@@ -62,7 +63,7 @@ impl InstallState {
     pub fn label(self) -> &'static str {
         match self {
             InstallState::VanillaReady => "Vanilla Undertale v1.08 (Ready to Install)",
-            InstallState::ModInstalled => "Undertale QoL Mod Installed",
+            InstallState::ModInstalled => "Undertale Overed Installed",
             InstallState::ModifiedWithVanillaBackup => {
                 "Modified data.win (Verified Vanilla Backup Found)"
             }
@@ -143,18 +144,26 @@ fn read_autogamestart_setting(game_dir: &Path) -> Option<String> {
 }
 
 fn read_install_meta(game_dir: &Path) -> Option<InstalledMeta> {
-    let raw = fs::read_to_string(game_dir.join(INSTALL_META_NAME)).ok()?;
-    serde_json::from_str(&raw).ok()
+    for name in [INSTALL_META_NAME, LEGACY_INSTALL_META_NAME] {
+        if let Ok(raw) = fs::read_to_string(game_dir.join(name)) {
+            if let Ok(parsed) = serde_json::from_str(&raw) {
+                return Some(parsed);
+            }
+        }
+    }
+    None
 }
 
 fn write_install_meta(game_dir: &Path, meta: &InstalledMeta) -> Result<()> {
     let json = serde_json::to_string_pretty(meta)?;
+    let _ = fs::remove_file(game_dir.join(LEGACY_INSTALL_META_NAME));
     fs::write(game_dir.join(INSTALL_META_NAME), format!("{json}\n"))
         .with_context(|| format!("Failed to write {}", game_dir.join(INSTALL_META_NAME).display()))
 }
 
 fn remove_install_meta(game_dir: &Path) {
     let _ = fs::remove_file(game_dir.join(INSTALL_META_NAME));
+    let _ = fs::remove_file(game_dir.join(LEGACY_INSTALL_META_NAME));
 }
 
 pub fn inspect_install_state(
@@ -318,7 +327,7 @@ pub fn generate_bsdiff_patch(
         .with_context(|| format!("Failed to write patch {}", out_patch.display()))?;
 
     let manifest = PatchManifest {
-        mod_name: "Undertale QoL Mod".to_string(),
+        mod_name: "Undertale Overed".to_string(),
         mod_version: env!("CARGO_PKG_VERSION").to_string(),
         vanilla_sha256,
         vanilla_size: vanilla.len() as u64,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless Butterscotch runtime verification for Undertale QoL data.win builds."""
+"""Headless Butterscotch runtime verification for Undertale Overed data.win builds."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import tempfile
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATA_WIN = REPO_ROOT / "build" / "verify_env" / "data.win"
 DEFAULT_BUILD_DIR = REPO_ROOT / "build" / "butterscotch-noop"
-DEFAULT_INSTALLER_BIN = REPO_ROOT / "dist" / "undertale-qol-installer"
+DEFAULT_INSTALLER_BIN = REPO_ROOT / "dist" / "undertale-overed-installer"
 DEFAULT_BUTTERSCOTCH_SRC = Path(
     os.environ.get("BUTTERSCOTCH_SRC", "/home/afton/.dev/undertale/Butterscotch")
 )

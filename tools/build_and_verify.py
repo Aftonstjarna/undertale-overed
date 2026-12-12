@@ -312,9 +312,9 @@ def verify_patched_data() -> None:
         "gml_Script_scr_getbuttonsprite": ["mod_controls_gp_sprite"],
         "gml_Object_obj_settingsmenu_Create_0": ["mod_ach_open", "mod_ctrl_open", "mod_opt_open"],
         "gml_Object_obj_settingsmenu_Step_0": ["mod_prompts_save"],
-        "gml_Object_obj_settingsmenu_Draw_0": ["PROMPTS", "DISPLAY", "BORDER", "QOL OPTIONS", "TROPHIES", "CONTROLS", "mod_options_draw_menu", "mod_achievements_draw_menu", "mod_controls_draw_menu"],
+        "gml_Object_obj_settingsmenu_Draw_0": ["PROMPTS", "DISPLAY", "BORDER", "OVERED", "TROPHIES", "CONTROLS", "mod_options_draw_menu", "mod_achievements_draw_menu", "mod_controls_draw_menu"],
         "gml_Object_obj_overworldcontroller_Create_0": ["mod_cfg_cursor"],
-        "gml_Object_obj_overworldcontroller_Draw_0": ["mod_quicksave_can_save", "mod_options_draw_menu", "mod_achievements_draw_menu", "mod_controls_draw_menu", "DISPLAY", "BORDER", "QOL OPTIONS", "CONTROLS", "PROMPTS"],
+        "gml_Object_obj_overworldcontroller_Draw_0": ["mod_quicksave_can_save", "mod_options_draw_menu", "mod_achievements_draw_menu", "mod_controls_draw_menu", "DISPLAY", "BORDER", "OVERED", "CONTROLS", "PROMPTS"],
         "gml_Object_obj_mainchara_Create_0": ["frisk_xrun_frame", "rq_sprinting"],
         "gml_Object_obj_mainchara_Step_0": ["mod_60fps_sub", "mod_sprint_enabled", "mod_controls_sprint_held", "spr_friskrunr", "place_meeting", "mod_bug_fixes"],
         "gml_Object_obj_mainchara_Step_2": ["mod_display_wide_active", "clamp"],
@@ -499,7 +499,7 @@ def verify_headless_runtime(
 
 def package_dist() -> Path:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
-    out_zip = DIST_DIR / "undertale-qol-gmloader.zip"
+    out_zip = DIST_DIR / "undertale-overed-gmloader.zip"
     mods_root = REPO_ROOT / "mod" / "mods"
     with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for file_path in sorted(mods_root.rglob("*")):
@@ -513,7 +513,7 @@ def package_dist() -> Path:
 def build_installer() -> Path:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     installer_dir = REPO_ROOT / "installer"
-    exe_name = "undertale-qol-installer.exe" if sys.platform == "win32" else "undertale-qol-installer"
+    exe_name = "undertale-overed-installer.exe" if sys.platform == "win32" else "undertale-overed-installer"
     bin_path = installer_dir / "target" / "release" / exe_name
 
     subprocess.run(
@@ -523,7 +523,7 @@ def build_installer() -> Path:
     )
 
     vanilla_src = resolve_vanilla_data_win()
-    patch_path = DIST_DIR / "undertale-qol-v1.08.bsdiff"
+    patch_path = DIST_DIR / "undertale-overed-v1.08.bsdiff"
     manifest_path = DIST_DIR / "patch-manifest.json"
     patched_data = VERIFY_ENV / "data.win"
     subprocess.run(
@@ -557,12 +557,12 @@ def build_installer() -> Path:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build and verify Undertale QoL GMLoader mod in isolation.")
-    parser.add_argument("--package", action="store_true", help="Create dist/undertale-qol-gmloader.zip")
+    parser = argparse.ArgumentParser(description="Build and verify Undertale Overed GMLoader mod in isolation.")
+    parser.add_argument("--package", action="store_true", help="Create dist/undertale-overed-gmloader.zip")
     parser.add_argument(
         "--build-installer",
         action="store_true",
-        help="Generate bsdiff patch/manifest and build self-contained dist/undertale-qol-installer (implies --package)",
+        help="Generate bsdiff patch/manifest and build self-contained dist/undertale-overed-installer (implies --package)",
     )
     parser.add_argument(
         "--skip-headless",

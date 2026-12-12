@@ -27,9 +27,9 @@ enum CliInstallMode {
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "undertale-qol-installer",
+    name = "undertale-overed-installer",
     version,
-    about = "Cross-platform installer for Undertale QoL Mod (Windows, Linux, Steam Deck, macOS)"
+    about = "Cross-platform installer for Undertale Overed (Windows, Linux, Steam Deck, macOS)"
 )]
 struct Cli {
     /// Pre-fill or target an Undertale game directory (launches GUI when no subcommand is given)
@@ -52,7 +52,7 @@ enum Commands {
     /// Inspect the current mod installation state in the game directory
     Status,
 
-    /// Install the Undertale QoL mod (direct bsdiff patch by default, or GMLoader overlay)
+    /// Install Undertale Overed (direct bsdiff patch by default, or GMLoader overlay)
     Install {
         #[arg(long, value_enum, default_value_t = CliInstallMode::Direct)]
         mode: CliInstallMode,

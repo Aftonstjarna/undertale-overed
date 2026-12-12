@@ -55,7 +55,9 @@ pub fn patch_available_hint(explicit_patch: Option<&Path>) -> Option<String> {
     if let Some(p) = explicit_patch.filter(|p| p.is_file()) {
         return Some(format!("Selected file: {}", p.display()));
     }
-    if let Some(p) = find_external_file("undertale-qol-v1.08.bsdiff") {
+    if let Some(p) = find_external_file("undertale-overed-v1.08.bsdiff")
+        .or_else(|| find_external_file("undertale-qol-v1.08.bsdiff"))
+    {
         return Some(format!("External patch: {}", p.display()));
     }
     if has_embedded_patch() {
@@ -68,7 +70,9 @@ pub fn gmloader_zip_available_hint(explicit_zip: Option<&Path>) -> Option<String
     if let Some(p) = explicit_zip.filter(|p| p.is_file()) {
         return Some(format!("Selected archive: {}", p.display()));
     }
-    if let Some(p) = find_external_file("undertale-qol-gmloader.zip") {
+    if let Some(p) = find_external_file("undertale-overed-gmloader.zip")
+        .or_else(|| find_external_file("undertale-qol-gmloader.zip"))
+    {
         return Some(format!("External archive: {}", p.display()));
     }
     if has_embedded_gmloader_zip() {
@@ -132,7 +136,9 @@ pub fn resolve_patch(
         ));
     }
 
-    if let Some(ext_patch) = find_external_file("undertale-qol-v1.08.bsdiff") {
+    if let Some(ext_patch) = find_external_file("undertale-overed-v1.08.bsdiff")
+        .or_else(|| find_external_file("undertale-qol-v1.08.bsdiff"))
+    {
         let bytes = fs::read(&ext_patch)
             .with_context(|| format!("Failed to read external patch {}", ext_patch.display()))?;
         let manifest = if let Some(m_path) = explicit_manifest {
@@ -172,7 +178,7 @@ pub fn resolve_patch(
 
     #[cfg(not(has_embedded_patch))]
     bail!(
-        "No delta patch payload found. Pass --patch <file.bsdiff>, place undertale-qol-v1.08.bsdiff next to the installer, or build with dist/ payloads present."
+        "No delta patch payload found. Pass --patch <file.bsdiff>, place undertale-overed-v1.08.bsdiff next to the installer, or build with dist/ payloads present."
     );
 }
 
@@ -189,7 +195,9 @@ pub fn resolve_gmloader_zip(explicit_zip: Option<&Path>) -> Result<ResolvedBytes
         });
     }
 
-    if let Some(ext_zip) = find_external_file("undertale-qol-gmloader.zip") {
+    if let Some(ext_zip) = find_external_file("undertale-overed-gmloader.zip")
+        .or_else(|| find_external_file("undertale-qol-gmloader.zip"))
+    {
         let bytes = fs::read(&ext_zip)
             .with_context(|| format!("Failed to read external archive {}", ext_zip.display()))?;
         return Ok(ResolvedBytes {
@@ -208,6 +216,6 @@ pub fn resolve_gmloader_zip(explicit_zip: Option<&Path>) -> Result<ResolvedBytes
 
     #[cfg(not(has_embedded_gmloader_zip))]
     bail!(
-        "No GMLoader archive found. Pass --gmloader-zip <file.zip>, place undertale-qol-gmloader.zip next to the installer, or build with dist/ payloads present."
+        "No GMLoader archive found. Pass --gmloader-zip <file.zip>, place undertale-overed-gmloader.zip next to the installer, or build with dist/ payloads present."
     );
 }

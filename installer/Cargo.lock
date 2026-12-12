@@ -3201,7 +3201,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "undertale-qol-installer"
+name = "undertale-overed-installer"
 version = "0.1.0"
 dependencies = [
  "anyhow",

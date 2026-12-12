@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Undertale Overed Installer
+Comment=Cross-platform installer for Undertale Overed
+Exec=undertale-overed-installer
+Icon=undertale-overed
+StartupWMClass=undertale-overed-installer
+Categories=Game;Utility;
+Terminal=false
