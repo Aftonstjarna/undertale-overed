@@ -91,7 +91,7 @@ A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** t
 | Move (Up / Down / Left / Right) | `Arrow Keys` (mappable) | Left Stick / D-Pad |
 | Confirm | `Z` / `Enter` | South (`A` / `Cross` / `B` on Switch) |
 | Cancel | `X` | East (`B` / `Circle` / `A` on Switch) |
-| Overworld Menu | `C` / `Ctrl` | North (`Y` / `Triangle` / `X` on Switch) |
+| Overworld Menu | `C` / `Ctrl` | North (`Y` / `Triangle` / `X` on Switch) or `Start` (default alias) |
 | Hold to Sprint | `Shift` (mappable) | East (mappable independently) |
 | Instant Quicksave | `F5` (mappable) | Optional (mappable, or use `SAVE` in Overworld Menu) |
 | Toggle Fullscreen | `F4` | In Settings / `CFG` menu |
@@ -105,7 +105,7 @@ A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** t
 The native Rust installer (`dist/undertale-overed-installer`) supports both a desktop GUI window and headless CLI commands, with two install methods:
 
 - **Direct Patch (Recommended):** Applies the built-in `bsdiff` patch directly to `data.win` v1.08, verifies SHA-256 checksums, creates a verified `data.win.vanilla.bak` backup, and lets you uninstall cleanly back to vanilla. No Wine, Proton wrapper, or `GMLoader.exe` is required during installation on Linux, Steam Deck, or macOS. Optionally choose an existing Undertale v1.08 localization `data.win` (via GUI **Choose...** or CLI `--localization <FILE>`, supporting both standard IFF and older WinPack/TranslaTale localization builds) to merge translated dialogue, accented fonts, and localized sprites/textures directly with Undertale Overed.
-- **SDL3 Controller Proxy (Pending Human Testing):** Automatically installs the 32-bit `xinput1_3.dll` SDL3 proxy (`xan105/InputFusion` + `InputFusion.ini`, optional via Advanced options / `--no-sdl3-proxy`) next to `UNDERTALE.exe` so XInput slots translate cleanly via SDL3. Removed automatically on uninstall.
+- **SDL3 Controller Proxy (Pending Human Testing):** Automatically installs the 32-bit `xinput1_3.dll` SDL3 proxy (`xan105/InputFusion` v0.5.0-pre1 with SDL3 3.4.16 + platform-tuned `InputFusion.ini`, optional via Advanced options / `--no-sdl3-proxy`) next to `UNDERTALE.exe` so XInput slots translate cleanly via SDL3 (disabling Wine WGI and enabling RawInput + HIDAPI on Linux/Proton). Unmodified managed `InputFusion.ini` files upgrade automatically on reinstall; user edits are preserved and managed proxy files are removed on uninstall.
 - **GMLoader Overlay:** Extracts the `mods/` archive into your Undertale folder for stacking with other GMLoader mods (and updates `AutoGameStart=false` in `GMLoader.ini` by default on Linux and macOS).
 - **Soundtrack Replacement (FLAC / Lossless OST, Pending Human Testing):** Optionally point the installer (`OST:` folder picker in GUI, or `--soundtrack <DIR>` / `replace-soundtrack` in CLI) at an Undertale FLAC/audio album folder (such as `UNDERTALE Soundtrack`). Requires `ffmpeg` on `PATH` and matches tracks by FLAC Vorbis metadata and filename across 121 in-game music tracks with OST timing, volume, splice, and pitch alignment (`libvorbis` `-q:a 9` by default). If your album includes **Mad Mew Mew** (or `mus_mewmew.*` / `mus_dogshrine_xbox.*`), it automatically writes `mus_mewmew.ogg` and switches the Mad Mew Mew battle to it in-game. Original `.ogg` files are backed up in `soundtrack.vanilla.bak/` and restored cleanly on uninstall or `replace-soundtrack --restore`.
 

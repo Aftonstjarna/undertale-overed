@@ -74,34 +74,64 @@ gml_Object_obj_time_Step_1:
           if (global.osflavor >= 4 || global.mod_gp_slot >= 0)
           {
               var gp_idx = j_ch - 1;
+              var dpad_u = 0;
+              var dpad_d = 0;
+              var dpad_l = 0;
+              var dpad_r = 0;
               if (global.osflavor < 4)
               {
-                  gp_idx = global.mod_gp_slot;
                   var gp_lim = gamepad_get_device_count();
                   if (gp_lim > 4)
                   {
                       gp_lim = 4;
                   }
+                  gp_idx = -1;
+                  var best_mag = -1;
+                  if (global.mod_gp_slot >= 0 && global.mod_gp_slot < gp_lim && gamepad_is_connected(global.mod_gp_slot) && !mod_controls_gp_is_ignored(global.mod_gp_slot))
+                  {
+                      gp_idx = global.mod_gp_slot;
+                      best_mag = sqrt(sqr(gamepad_axis_value(gp_idx, gp_axislh)) + sqr(gamepad_axis_value(gp_idx, gp_axislv)));
+                  }
                   for (var ds = 0; ds < gp_lim; ds += 1)
                   {
-                      if (gamepad_is_connected(ds))
+                      if (gamepad_is_connected(ds) && !mod_controls_gp_is_ignored(ds))
                       {
-                          if (gamepad_button_check(ds, gp_padu) || gamepad_button_check(ds, gp_padd) || gamepad_button_check(ds, gp_padl) || gamepad_button_check(ds, gp_padr) || abs(gamepad_axis_value(ds, gp_axislh)) > 0.35 || abs(gamepad_axis_value(ds, gp_axislv)) > 0.35)
+                          if (gamepad_button_check(ds, gp_padu)) dpad_u = 1;
+                          if (gamepad_button_check(ds, gp_padd)) dpad_d = 1;
+                          if (gamepad_button_check(ds, gp_padl)) dpad_l = 1;
+                          if (gamepad_button_check(ds, gp_padr)) dpad_r = 1;
+                          var mag = sqrt(sqr(gamepad_axis_value(ds, gp_axislh)) + sqr(gamepad_axis_value(ds, gp_axislv)));
+                          if (mag > best_mag)
                           {
+                              best_mag = mag;
                               gp_idx = ds;
-                              break;
                           }
                       }
                   }
+                  if (gp_idx < 0 && global.mod_gp_slot >= 0 && gamepad_is_connected(global.mod_gp_slot) && !mod_controls_gp_is_ignored(global.mod_gp_slot))
+                  {
+                      gp_idx = global.mod_gp_slot;
+                      if (gamepad_button_check(gp_idx, gp_padu)) dpad_u = 1;
+                      if (gamepad_button_check(gp_idx, gp_padd)) dpad_d = 1;
+                      if (gamepad_button_check(gp_idx, gp_padl)) dpad_l = 1;
+                      if (gamepad_button_check(gp_idx, gp_padr)) dpad_r = 1;
+                  }
               }
-              if (gamepad_button_check(gp_idx, gp_padu) || gamepad_button_check(gp_idx, gp_padd) || gamepad_button_check(gp_idx, gp_padl) || gamepad_button_check(gp_idx, gp_padr))
+              else
               {
-                  j_fu = gamepad_button_check(gp_idx, gp_padu);
-                  j_fd = gamepad_button_check(gp_idx, gp_padd);
-                  j_fl = gamepad_button_check(gp_idx, gp_padl);
-                  j_fr = gamepad_button_check(gp_idx, gp_padr);
+                  dpad_u = gamepad_button_check(gp_idx, gp_padu);
+                  dpad_d = gamepad_button_check(gp_idx, gp_padd);
+                  dpad_l = gamepad_button_check(gp_idx, gp_padl);
+                  dpad_r = gamepad_button_check(gp_idx, gp_padr);
               }
-              else if (global.joy_dir != 2)
+              if (dpad_u || dpad_d || dpad_l || dpad_r)
+              {
+                  j_fu = dpad_u;
+                  j_fd = dpad_d;
+                  j_fl = dpad_l;
+                  j_fr = dpad_r;
+              }
+              else if (global.joy_dir != 2 && gp_idx >= 0)
               {
                   var j_xpos = gamepad_axis_value(gp_idx, gp_axislh);
                   var j_ypos = gamepad_axis_value(gp_idx, gp_axislv);
@@ -174,9 +204,17 @@ gml_Script_control_update:
       if (global.mod_kb_b2 == ord("C") && vk_control != global.mod_kb_b0 && vk_control != global.mod_kb_b1 && vk_control != global.mod_kb_sprint && vk_control != global.mod_kb_quicksave && vk_control != global.mod_kb_up && vk_control != global.mod_kb_down && vk_control != global.mod_kb_left && vk_control != global.mod_kb_right)
           new_state = new_state || keyboard_check(vk_control);
       if (global.osflavor >= 4)
+      {
           new_state = new_state || mod_controls_gp_check(0, global.button2);
+          if (gp_start != global.button0 && gp_start != global.button1 && gp_start != global.mod_gp_sprint && gp_start != global.mod_gp_quicksave)
+              new_state = new_state || mod_controls_gp_check(0, gp_start);
+      }
       else if (global.mod_gp_slot >= 0)
+      {
           new_state = new_state || mod_controls_gp_any_check(global.mod_gp_b2);
+          if (gp_start != global.mod_gp_b0 && gp_start != global.mod_gp_b1 && gp_start != global.mod_gp_sprint && gp_start != global.mod_gp_quicksave)
+              new_state = new_state || mod_controls_gp_any_check(gp_start);
+      }
       else if (obj_time.j_ch > 0)
           new_state = new_state || joystick_check_button(obj_time.j_ch, global.button2);
 
@@ -227,7 +265,7 @@ gml_Object_obj_titleimage_Draw_0:
       if (global.osflavor >= 4)
           proceed = gamepad_button_check_any(0);
       else if (global.mod_gp_slot >= 0)
-          proceed = control_check_pressed(0) || gamepad_button_check_any(global.mod_gp_slot);
+          proceed = control_check_pressed(0) || control_check_pressed(2) || gamepad_button_check_any(global.mod_gp_slot) || mod_controls_gp_any_check(gp_start);
       else
           proceed = control_check_pressed(0);
 

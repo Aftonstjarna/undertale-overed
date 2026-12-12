@@ -36,7 +36,7 @@ if (btn == gp_shoulderlb)
     {
         return 1;
     }
-    if (slot < 4 && gamepad_button_value(slot, btn) > 0.35 && !global.mod_gp_lt_prev)
+    if (slot < 4 && gamepad_button_value(slot, btn) > 0.55 && !global.mod_gp_lt_prev)
     {
         return 1;
     }
@@ -48,7 +48,7 @@ if (btn == gp_shoulderrb)
     {
         return 1;
     }
-    if (slot < 4 && gamepad_button_value(slot, btn) > 0.35 && !global.mod_gp_rt_prev)
+    if (slot < 4 && gamepad_button_value(slot, btn) > 0.55 && !global.mod_gp_rt_prev)
     {
         return 1;
     }

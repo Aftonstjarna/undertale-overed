@@ -19,6 +19,8 @@ pub const SDL3_PROXY_DLL_NAME: &str = "xinput1_3.dll";
 pub const SDL3_PROXY_INI_NAME: &str = "InputFusion.ini";
 pub const SDL3_PROXY_LICENSE_NAME: &str = "InputFusion-LICENSE.txt";
 pub const SDL3_PROXY_META_NAME: &str = "undertale-overed-sdl3-proxy.json";
+const LEGACY_SDL3_PROXY_INI_SHA256: &str =
+    "94911ec53dfaebec11a762bbddf5a26a342540130e50db0d21e1118727a1a7e0";
 pub const LINUX_DLL_OVERRIDE_LAUNCH_OPT: &str = "WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -86,6 +88,8 @@ pub struct Sdl3ProxyMeta {
     pub provider: String,
     pub dll_name: String,
     pub dll_sha256: String,
+    #[serde(default)]
+    pub ini_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -536,8 +540,24 @@ pub fn install_sdl3_proxy(
     }
     atomic_replace_file(&tmp_path, &dll_dest)?;
 
+    let meta_path = game_dir.join(SDL3_PROXY_META_NAME);
+    let prev_meta = fs::read_to_string(&meta_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Sdl3ProxyMeta>(&raw).ok());
+
     let ini_dest = game_dir.join(SDL3_PROXY_INI_NAME);
-    if !ini_dest.is_file() {
+    let write_ini = if !ini_dest.is_file() {
+        true
+    } else if let Ok((existing_ini_hash, _)) = sha256_file(&ini_dest) {
+        prev_meta
+            .as_ref()
+            .and_then(|m| m.ini_sha256.as_deref())
+            .is_some_and(|h| existing_ini_hash.eq_ignore_ascii_case(h))
+            || existing_ini_hash.eq_ignore_ascii_case(LEGACY_SDL3_PROXY_INI_SHA256)
+    } else {
+        false
+    };
+    if write_ini {
         fs::write(&ini_dest, ini_bytes)
             .with_context(|| format!("Failed to write {}", ini_dest.display()))?;
     }
@@ -550,9 +570,10 @@ pub fn install_sdl3_proxy(
         provider: "xan105/InputFusion".to_string(),
         dll_name: SDL3_PROXY_DLL_NAME.to_string(),
         dll_sha256: sha256_bytes(dll_bytes),
+        ini_sha256: Some(sha256_bytes(ini_bytes)),
     };
     let meta_json = serde_json::to_string_pretty(&meta)?;
-    fs::write(game_dir.join(SDL3_PROXY_META_NAME), format!("{meta_json}\n"))
+    fs::write(&meta_path, format!("{meta_json}\n"))
         .with_context(|| format!("Failed to write {}", SDL3_PROXY_META_NAME))?;
 
     log(&format!(
@@ -988,6 +1009,20 @@ mod tests {
         assert!(game_dir.join(SDL3_PROXY_INI_NAME).is_file());
         assert!(game_dir.join(SDL3_PROXY_LICENSE_NAME).is_file());
         assert!(game_dir.join(SDL3_PROXY_META_NAME).is_file());
+
+        // Unmodified managed InputFusion.ini upgrades automatically on reinstall
+        install_sdl3_proxy(
+            &game_dir,
+            b"UPGRADED_DLL",
+            b"[SDL]\nHIDAPI=true\nWGI=false\nRAWINPUT=true\n",
+            b"LGPL-3.0",
+            &mut log_fn,
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(game_dir.join(SDL3_PROXY_INI_NAME)).unwrap(),
+            "[SDL]\nHIDAPI=true\nWGI=false\nRAWINPUT=true\n"
+        );
 
         // Existing user-edited InputFusion.ini is preserved on reinstall
         fs::write(game_dir.join(SDL3_PROXY_INI_NAME), b"custom=1\n").unwrap();

@@ -24,8 +24,12 @@ const EMBEDDED_GMLOADER_ZIP_BYTES: &[u8] = include_bytes!(env!("EMBEDDED_GMLOADE
 #[cfg(has_embedded_sdl3_proxy)]
 const EMBEDDED_SDL3_XINPUT_BYTES: &[u8] = include_bytes!(env!("EMBEDDED_SDL3_XINPUT_PATH"));
 
+#[cfg(target_os = "linux")]
 pub const INPUT_FUSION_INI_BYTES: &[u8] =
-    include_bytes!("../assets/inputfusion/InputFusion.ini");
+    include_bytes!("../assets/inputfusion/InputFusion.linux.ini");
+#[cfg(not(target_os = "linux"))]
+pub const INPUT_FUSION_INI_BYTES: &[u8] =
+    include_bytes!("../assets/inputfusion/InputFusion.windows.ini");
 pub const INPUT_FUSION_LICENSE_BYTES: &[u8] =
     include_bytes!("../assets/inputfusion/LICENSE-LGPL-3.0.txt");
 

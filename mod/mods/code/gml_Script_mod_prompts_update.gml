@@ -35,8 +35,9 @@ if (gp_max > 12)
     gp_max = 12;
 }
 var first_connected = -1;
-var active_btn_slot = -1;
-var active_axis_slot = -1;
+var active_xi_btn_slot = -1;
+var active_xi_axis_slot = -1;
+var active_di_btn_slot = -1;
 
 for (var i = 0; i < gp_max; i += 1)
 {
@@ -51,26 +52,37 @@ for (var i = 0; i < gp_max; i += 1)
             || gamepad_button_check(i, gp_padd)
             || gamepad_button_check(i, gp_padl)
             || gamepad_button_check(i, gp_padr)
-            || (i < 4 && gamepad_button_value(i, gp_shoulderlb) > 0.35)
-            || (i < 4 && gamepad_button_value(i, gp_shoulderrb) > 0.35);
+            || (i < 4 && gamepad_button_value(i, gp_shoulderlb) > 0.55)
+            || (i < 4 && gamepad_button_value(i, gp_shoulderrb) > 0.55);
         var axis_hit = (i < 4)
             && (abs(gamepad_axis_value(i, gp_axislh)) > 0.45
                 || abs(gamepad_axis_value(i, gp_axislv)) > 0.45);
-        if (btn_hit && active_btn_slot < 0)
+        if (i < 4)
         {
-            active_btn_slot = i;
+            if (btn_hit && active_xi_btn_slot < 0)
+            {
+                active_xi_btn_slot = i;
+            }
+            else if (axis_hit && active_xi_axis_slot < 0)
+            {
+                active_xi_axis_slot = i;
+            }
         }
-        else if (axis_hit && active_axis_slot < 0)
+        else if (btn_hit && active_di_btn_slot < 0)
         {
-            active_axis_slot = i;
+            active_di_btn_slot = i;
         }
     }
 }
 
-var active_slot = active_btn_slot;
+var active_slot = active_xi_btn_slot;
 if (active_slot < 0)
 {
-    active_slot = active_axis_slot;
+    active_slot = active_xi_axis_slot;
+}
+if (active_slot < 0)
+{
+    active_slot = active_di_btn_slot;
 }
 
 if (active_slot >= 0)
@@ -104,8 +116,8 @@ gp_btns[11] = gp_start;
 
 if (cur_slot >= 0)
 {
-    global.mod_gp_lt_cur = (cur_slot < 4 && gamepad_button_value(cur_slot, gp_shoulderlb) > 0.35);
-    global.mod_gp_rt_cur = (cur_slot < 4 && gamepad_button_value(cur_slot, gp_shoulderrb) > 0.35);
+    global.mod_gp_lt_cur = (cur_slot < 4 && gamepad_button_value(cur_slot, gp_shoulderlb) > 0.55);
+    global.mod_gp_rt_cur = (cur_slot < 4 && gamepad_button_value(cur_slot, gp_shoulderrb) > 0.55);
     for (var gbi = 0; gbi < 12; gbi += 1)
     {
         global.mod_gp_btn_prev[gbi] = global.mod_gp_btn_cur[gbi];
