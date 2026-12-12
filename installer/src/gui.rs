@@ -784,7 +784,11 @@ impl eframe::App for InstallerApp {
                 ui.vertical_centered(|ui| {
                     ui.add(
                         egui::Label::new(
-                            egui::RichText::new("NO BLUR · 0PX CORNERS · UNDERTALE QOL INSTALLER")
+                            egui::RichText::new(concat!(
+                                "UNDERTALE QOL MOD V",
+                                env!("CARGO_PKG_VERSION"),
+                                " · PC STEAM V1.08"
+                            ))
                                 .font(font_micro(10.0))
                                 .color(TASTE_INK_SOFT),
                         )
@@ -940,7 +944,7 @@ impl eframe::App for InstallerApp {
                                                 "PATCHED",
                                                 TASTE_ACCENT,
                                                 "* Undertale QoL Mod is active and verified.",
-                                                "Patched data.win matches this release manifest.",
+                                                "Patched data.win matches this installer.",
                                             ),
                                             InstallState::ModifiedWithVanillaBackup => (
                                                 "BACKUP FOUND",
@@ -1074,7 +1078,7 @@ impl eframe::App for InstallerApp {
                                 ui.add(
                                     egui::Label::new(
                                         egui::RichText::new(
-                                            "* Patches data.win directly in Rust (no Wine or GMLoader needed on Linux/macOS).",
+                                            "* Patches data.win directly (no Wine or GMLoader needed on Linux or macOS).",
                                         )
                                         .font(font_pixel(14.0))
                                         .color(TASTE_INK_SOFT),
