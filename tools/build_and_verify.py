@@ -2,6 +2,7 @@
 """Isolated GMLoader build, decompilation verification, and mod packaging harness."""
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import pty
@@ -15,13 +16,30 @@ import zipfile
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GMLOADER_ZIP = Path("/home/afton/.dev/undertale/example mods/GMLoader-11-1-0-8-1747684356.zip")
-VANILLA_DATA_WIN = Path("/var/home/afton/.local/share/Steam/steamapps/common/Undertale/data.win")
+STEAM_UNDERTALE_DIR = Path("/var/home/afton/.local/share/Steam/steamapps/common/Undertale")
+VANILLA_SHA256 = "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
 WINE64_BIN = Path("/var/home/afton/.local/share/Steam/steamapps/common/Proton 10.0/files/bin/wine64")
 
 BUILD_DIR = REPO_ROOT / "build"
 VERIFY_ENV = BUILD_DIR / "verify_env"
 WINEPREFIX = BUILD_DIR / "wineprefix"
 DIST_DIR = REPO_ROOT / "dist"
+
+
+def resolve_vanilla_data_win() -> Path:
+    for name in ("data.win", "data.win.vanilla.bak", "backup.win"):
+        cand = STEAM_UNDERTALE_DIR / name
+        if not cand.is_file():
+            continue
+        h = hashlib.sha256()
+        with cand.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                h.update(chunk)
+        if h.hexdigest() == VANILLA_SHA256:
+            return cand
+    raise SystemExit(
+        f"Could not locate vanilla Undertale v1.08 data.win (SHA-256 {VANILLA_SHA256}) in {STEAM_UNDERTALE_DIR}"
+    )
 
 
 def run_gmloader(env_dir: Path, timeout_s: int = 120) -> str:
@@ -134,9 +152,10 @@ def build_mod() -> None:
     with zipfile.ZipFile(GMLOADER_ZIP, "r") as zf:
         zf.extractall(VERIFY_ENV)
 
-    print("2. Copying vanilla Undertale v1.08 data.win...")
-    shutil.copy2(VANILLA_DATA_WIN, VERIFY_ENV / "data.win")
-    vanilla_size = VANILLA_DATA_WIN.stat().st_size
+    vanilla_src = resolve_vanilla_data_win()
+    print(f"2. Copying vanilla Undertale v1.08 data.win from {vanilla_src.name}...")
+    shutil.copy2(vanilla_src, VERIFY_ENV / "data.win")
+    vanilla_size = vanilla_src.stat().st_size
 
     print("3. Installing mod/mods overlay...")
     shutil.copytree(REPO_ROOT / "mod" / "mods", VERIFY_ENV / "mods", dirs_exist_ok=True)
@@ -199,21 +218,29 @@ def verify_patched_data() -> None:
         "trophy_unlock",
         "trophy_get_state",
         "mod_quicksave_can_save",
+        "mod_controls_gp_check",
+        "mod_controls_gp_pressed",
+        "mod_controls_gp_sprite",
+        "mod_controls_key_name",
+        "mod_controls_sprint_held",
+        "mod_controls_quicksave_pressed",
+        "mod_controls_reset_defaults",
+        "mod_controls_draw_menu",
     ]
     expected_code_checks = {
         "gml_Object_obj_time_Create_0": ["mod_prompts_init"],
-        "gml_Object_obj_time_Step_1": ["mod_prompts_update", "vk_f5", "mod_quicksave_can_save"],
+        "gml_Object_obj_time_Step_1": ["mod_prompts_update", "mod_controls_quicksave_pressed", "mod_quicksave_can_save"],
         "gml_Object_obj_time_Draw_64": ["mod_achievements_draw_toast"],
-        "gml_Script_control_update": ["mod_gp_slot", "mod_gp_b0"],
-        "gml_Script_scr_replace_buttons_pc": ["mod_prompts_effective_style"],
-        "gml_Script_scr_getbuttonsprite": ["button_xbox_a", "button_nsw_b", "button_deck_a", "button_gen_south"],
-        "gml_Object_obj_settingsmenu_Create_0": ["mod_ach_open"],
+        "gml_Script_control_update": ["mod_gp_slot", "mod_gp_b0", "mod_kb_b0", "mod_controls_gp_check"],
+        "gml_Script_scr_replace_buttons_pc": ["mod_prompts_effective_style", "mod_controls_key_name"],
+        "gml_Script_scr_getbuttonsprite": ["mod_controls_gp_sprite"],
+        "gml_Object_obj_settingsmenu_Create_0": ["mod_ach_open", "mod_ctrl_open"],
         "gml_Object_obj_settingsmenu_Step_0": ["mod_prompts_save"],
-        "gml_Object_obj_settingsmenu_Draw_0": ["PROMPTS", "TROPHIES", "SPRINT", "mod_achievements_draw_menu"],
+        "gml_Object_obj_settingsmenu_Draw_0": ["PROMPTS", "TROPHIES", "SPRINT", "CONTROLS", "mod_achievements_draw_menu", "mod_controls_draw_menu"],
         "gml_Object_obj_overworldcontroller_Create_0": ["mod_cfg_cursor"],
-        "gml_Object_obj_overworldcontroller_Draw_0": ["mod_quicksave_can_save", "mod_achievements_draw_menu", "PROMPTS"],
+        "gml_Object_obj_overworldcontroller_Draw_0": ["mod_quicksave_can_save", "mod_achievements_draw_menu", "mod_controls_draw_menu", "CONTROLS", "PROMPTS"],
         "gml_Object_obj_mainchara_Create_0": ["frisk_xrun_frame", "rq_sprinting"],
-        "gml_Object_obj_mainchara_Step_0": ["mod_sprint_enabled", "spr_friskrunr", "place_meeting"],
+        "gml_Object_obj_mainchara_Step_0": ["mod_sprint_enabled", "mod_controls_sprint_held", "spr_friskrunr", "place_meeting"],
         "gml_Object_obj_mainchara_Draw_0": ["spr_friskrunr", "room_water_waterfall3", "inwater"],
         "gml_Object_obj_dogshrine_Create_0": ["dogshrine"],
         "gml_Object_obj_kitchenchecker_Create_0": ["obj_doorXmusicfade"],
@@ -341,6 +368,7 @@ def build_installer() -> Path:
         check=True,
     )
 
+    vanilla_src = resolve_vanilla_data_win()
     patch_path = DIST_DIR / "undertale-qol-v1.08.bsdiff"
     manifest_path = DIST_DIR / "patch-manifest.json"
     patched_data = VERIFY_ENV / "data.win"
@@ -349,7 +377,7 @@ def build_installer() -> Path:
             str(bin_path),
             "generate-patch",
             "--vanilla",
-            str(VANILLA_DATA_WIN),
+            str(vanilla_src),
             "--patched",
             str(patched_data),
             "--output",
@@ -367,7 +395,9 @@ def build_installer() -> Path:
     )
 
     out_bin = DIST_DIR / bin_path.name
-    shutil.copy2(bin_path, out_bin)
+    tmp_bin = out_bin.with_name(f"{bin_path.name}.new")
+    shutil.copy2(bin_path, tmp_bin)
+    tmp_bin.replace(out_bin)
     print(f"7. Built self-contained Rust installer: {out_bin}")
     return out_bin
 
