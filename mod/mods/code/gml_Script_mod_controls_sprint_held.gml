@@ -12,7 +12,7 @@ if (global.osflavor >= 4)
 }
 else if (global.mod_gp_slot >= 0)
 {
-    if (mod_controls_gp_check(global.mod_gp_slot, global.mod_gp_sprint))
+    if (mod_controls_gp_any_check(global.mod_gp_sprint))
     {
         return 1;
     }

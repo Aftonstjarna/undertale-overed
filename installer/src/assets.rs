@@ -21,6 +21,14 @@ const EMBEDDED_MANIFEST_STR: &str = include_str!(env!("EMBEDDED_MANIFEST_PATH"))
 #[cfg(has_embedded_gmloader_zip)]
 const EMBEDDED_GMLOADER_ZIP_BYTES: &[u8] = include_bytes!(env!("EMBEDDED_GMLOADER_ZIP_PATH"));
 
+#[cfg(has_embedded_sdl3_proxy)]
+const EMBEDDED_SDL3_XINPUT_BYTES: &[u8] = include_bytes!(env!("EMBEDDED_SDL3_XINPUT_PATH"));
+
+pub const INPUT_FUSION_INI_BYTES: &[u8] =
+    include_bytes!("../assets/inputfusion/InputFusion.ini");
+pub const INPUT_FUSION_LICENSE_BYTES: &[u8] =
+    include_bytes!("../assets/inputfusion/LICENSE-LGPL-3.0.txt");
+
 fn candidate_search_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Ok(exe) = env::current_exe() {
@@ -49,6 +57,36 @@ pub fn has_embedded_patch() -> bool {
 
 pub fn has_embedded_gmloader_zip() -> bool {
     cfg!(has_embedded_gmloader_zip)
+}
+
+pub fn has_embedded_sdl3_proxy() -> bool {
+    cfg!(has_embedded_sdl3_proxy)
+}
+
+pub fn sdl3_proxy_available() -> bool {
+    find_external_file("inputfusion-x86-xinput1_3.dll").is_some() || has_embedded_sdl3_proxy()
+}
+
+pub fn resolve_sdl3_xinput_dll() -> Option<ResolvedBytes> {
+    if let Some(ext_dll) = find_external_file("inputfusion-x86-xinput1_3.dll") {
+        if let Ok(bytes) = fs::read(&ext_dll) {
+            return Some(ResolvedBytes {
+                bytes: Cow::Owned(bytes),
+                source_label: format!("external {}", ext_dll.display()),
+            });
+        }
+    }
+
+    #[cfg(has_embedded_sdl3_proxy)]
+    {
+        return Some(ResolvedBytes {
+            bytes: Cow::Borrowed(EMBEDDED_SDL3_XINPUT_BYTES),
+            source_label: "embedded SDL3 XInput proxy".to_string(),
+        });
+    }
+
+    #[cfg(not(has_embedded_sdl3_proxy))]
+    None
 }
 
 pub fn patch_available_hint(explicit_patch: Option<&Path>) -> Option<String> {

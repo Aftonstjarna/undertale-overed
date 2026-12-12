@@ -30,32 +30,47 @@ if (kb_active)
 
 // Scan modern gamepad_* slots (XInput 0..3, DirectInput 4..11)
 var gp_max = gamepad_get_device_count();
+if (gp_max > 12)
+{
+    gp_max = 12;
+}
 var first_connected = -1;
-var active_slot = -1;
+var active_btn_slot = -1;
+var active_axis_slot = -1;
 
 for (var i = 0; i < gp_max; i += 1)
 {
-    if (gamepad_is_connected(i))
+    if (gamepad_is_connected(i) && !mod_controls_gp_is_ignored(i))
     {
         if (first_connected < 0)
         {
             first_connected = i;
         }
-        var has_input = gamepad_button_check_any(i)
+        var btn_hit = gamepad_button_check_any(i)
             || gamepad_button_check(i, gp_padu)
             || gamepad_button_check(i, gp_padd)
             || gamepad_button_check(i, gp_padl)
             || gamepad_button_check(i, gp_padr)
             || (i < 4 && gamepad_button_value(i, gp_shoulderlb) > 0.35)
-            || (i < 4 && gamepad_button_value(i, gp_shoulderrb) > 0.35)
-            || abs(gamepad_axis_value(i, gp_axislh)) > 0.45
-            || abs(gamepad_axis_value(i, gp_axislv)) > 0.45;
-        if (has_input)
+            || (i < 4 && gamepad_button_value(i, gp_shoulderrb) > 0.35);
+        var axis_hit = (i < 4)
+            && (abs(gamepad_axis_value(i, gp_axislh)) > 0.45
+                || abs(gamepad_axis_value(i, gp_axislv)) > 0.45);
+        if (btn_hit && active_btn_slot < 0)
         {
-            active_slot = i;
-            break;
+            active_btn_slot = i;
+        }
+        else if (axis_hit && active_axis_slot < 0)
+        {
+            active_axis_slot = i;
         }
     }
+}
+
+var active_slot = active_btn_slot;
+if (active_slot < 0)
+{
+    active_slot = active_axis_slot;
 }
 
 if (active_slot >= 0)
@@ -63,7 +78,7 @@ if (active_slot >= 0)
     global.mod_gp_slot = active_slot;
     global.mod_last_input = 1;
 }
-else if (global.mod_gp_slot < 0 || !gamepad_is_connected(global.mod_gp_slot))
+else if (global.mod_gp_slot < 0 || !gamepad_is_connected(global.mod_gp_slot) || mod_controls_gp_is_ignored(global.mod_gp_slot))
 {
     global.mod_gp_slot = first_connected;
 }

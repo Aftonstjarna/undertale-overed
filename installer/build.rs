@@ -20,6 +20,7 @@ fn resolve_candidate(env_keys: &[&str], default_rel: &Path) -> Option<PathBuf> {
 fn main() {
     println!("cargo:rustc-check-cfg=cfg(has_embedded_patch)");
     println!("cargo:rustc-check-cfg=cfg(has_embedded_gmloader_zip)");
+    println!("cargo:rustc-check-cfg=cfg(has_embedded_sdl3_proxy)");
 
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let repo_root = manifest_dir.parent().unwrap_or(&manifest_dir);
@@ -28,11 +29,13 @@ fn main() {
     let default_patch = dist_dir.join("undertale-overed-v1.08.bsdiff");
     let default_manifest = dist_dir.join("patch-manifest.json");
     let default_zip = dist_dir.join("undertale-overed-gmloader.zip");
+    let default_sdl3_dll = dist_dir.join("inputfusion-x86-xinput1_3.dll");
 
     println!("cargo:rerun-if-changed={}", dist_dir.display());
     println!("cargo:rerun-if-changed={}", default_patch.display());
     println!("cargo:rerun-if-changed={}", default_manifest.display());
     println!("cargo:rerun-if-changed={}", default_zip.display());
+    println!("cargo:rerun-if-changed={}", default_sdl3_dll.display());
 
     let patch_path = resolve_candidate(
         &["UNDERTALE_OVERED_PATCH", "UNDERTALE_QOL_PATCH"],
@@ -60,6 +63,18 @@ fn main() {
         println!(
             "cargo:rustc-env=EMBEDDED_GMLOADER_ZIP_PATH={}",
             zip_path.display()
+        );
+    }
+
+    if let Some(dll_path) = resolve_candidate(
+        &["UNDERTALE_OVERED_SDL3_XINPUT"],
+        &default_sdl3_dll,
+    ) {
+        println!("cargo:rerun-if-changed={}", dll_path.display());
+        println!("cargo:rustc-cfg=has_embedded_sdl3_proxy");
+        println!(
+            "cargo:rustc-env=EMBEDDED_SDL3_XINPUT_PATH={}",
+            dll_path.display()
         );
     }
 }

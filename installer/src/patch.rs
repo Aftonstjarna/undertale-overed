@@ -15,6 +15,11 @@ pub const INSTALLER_BACKUP_NAME: &str = "data.win.vanilla.bak";
 pub const GMLOADER_BACKUP_NAME: &str = "backup.win";
 pub const INSTALL_META_NAME: &str = "undertale-overed-install.json";
 const LEGACY_INSTALL_META_NAME: &str = "undertale-qol-install.json";
+pub const SDL3_PROXY_DLL_NAME: &str = "xinput1_3.dll";
+pub const SDL3_PROXY_INI_NAME: &str = "InputFusion.ini";
+pub const SDL3_PROXY_LICENSE_NAME: &str = "InputFusion-LICENSE.txt";
+pub const SDL3_PROXY_META_NAME: &str = "undertale-overed-sdl3-proxy.json";
+pub const LINUX_DLL_OVERRIDE_LAUNCH_OPT: &str = "WINEDLLOVERRIDES=\"xinput1_3=n,b\" %command%";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct InstalledMeta {
@@ -76,6 +81,13 @@ impl InstallState {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Sdl3ProxyMeta {
+    pub provider: String,
+    pub dll_name: String,
+    pub dll_sha256: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct InstallInspection {
     pub game_dir: PathBuf,
@@ -85,6 +97,8 @@ pub struct InstallInspection {
     pub backup_path: Option<PathBuf>,
     pub installed_localization: Option<String>,
     pub installed_soundtrack: Option<crate::soundtrack::SoundtrackMeta>,
+    pub has_sdl3_proxy: bool,
+    pub has_managed_sdl3_proxy: bool,
     pub has_gmloader_exe: bool,
     pub has_mods_dir: bool,
     pub gmloader_ini_autogamestart: Option<String>,
@@ -176,6 +190,8 @@ pub fn inspect_install_state(
     let gmloader_ini_autogamestart = read_autogamestart_setting(game_dir);
 
     let installed_soundtrack = crate::soundtrack::read_soundtrack_meta(game_dir);
+    let has_sdl3_proxy = game_dir.join(SDL3_PROXY_DLL_NAME).is_file();
+    let has_managed_sdl3_proxy = game_dir.join(SDL3_PROXY_META_NAME).is_file() && has_sdl3_proxy;
 
     if !data_win.is_file() {
         let state = if game_dir.join("assets").join("game.unx").is_file()
@@ -193,6 +209,8 @@ pub fn inspect_install_state(
             backup_path: find_verified_backup(game_dir, &manifest.vanilla_sha256),
             installed_localization: None,
             installed_soundtrack,
+            has_sdl3_proxy,
+            has_managed_sdl3_proxy,
             has_gmloader_exe,
             has_mods_dir,
             gmloader_ini_autogamestart,
@@ -202,9 +220,9 @@ pub fn inspect_install_state(
     let (hash, size) = sha256_file(&data_win)?;
     let backup_path = find_verified_backup(game_dir, &manifest.vanilla_sha256);
     let meta = read_install_meta(game_dir);
-    let meta_matches = meta
-        .as_ref()
-        .is_some_and(|m| m.installed_sha256.eq_ignore_ascii_case(&hash));
+    let localized_meta_matches = meta.as_ref().is_some_and(|m| {
+        m.localization_sha256.is_some() && m.installed_sha256.eq_ignore_ascii_case(&hash)
+    });
 
     let state = if hash.eq_ignore_ascii_case(&manifest.vanilla_sha256) {
         InstallState::VanillaReady
@@ -212,7 +230,7 @@ pub fn inspect_install_state(
         .patched_sha256
         .as_deref()
         .is_some_and(|p| hash.eq_ignore_ascii_case(p))
-        || (backup_path.is_some() && meta_matches)
+        || (backup_path.is_some() && localized_meta_matches)
     {
         InstallState::ModInstalled
     } else if backup_path.is_some() {
@@ -221,7 +239,7 @@ pub fn inspect_install_state(
         InstallState::UnknownDataWin
     };
 
-    let installed_localization = if state == InstallState::ModInstalled && meta_matches {
+    let installed_localization = if state == InstallState::ModInstalled && localized_meta_matches {
         meta.and_then(|m| m.localization_name)
     } else {
         None
@@ -235,6 +253,8 @@ pub fn inspect_install_state(
         backup_path,
         installed_localization,
         installed_soundtrack,
+        has_sdl3_proxy,
+        has_managed_sdl3_proxy,
         has_gmloader_exe,
         has_mods_dir,
         gmloader_ini_autogamestart,
@@ -495,6 +515,79 @@ pub fn install_direct_patch(
     inspect_install_state(game_dir, manifest)
 }
 
+pub fn install_sdl3_proxy(
+    game_dir: &Path,
+    dll_bytes: &[u8],
+    ini_bytes: &[u8],
+    license_bytes: &[u8],
+    log: &mut dyn FnMut(&str),
+) -> Result<()> {
+    if !game_dir.is_dir() {
+        bail!("Target folder does not exist: {}", game_dir.display());
+    }
+
+    let dll_dest = game_dir.join(SDL3_PROXY_DLL_NAME);
+    let tmp_path = game_dir.join("xinput1_3.dll.tmp");
+    {
+        let mut out = File::create(&tmp_path)
+            .with_context(|| format!("Failed to create {}", tmp_path.display()))?;
+        out.write_all(dll_bytes)?;
+        out.sync_all()?;
+    }
+    atomic_replace_file(&tmp_path, &dll_dest)?;
+
+    let ini_dest = game_dir.join(SDL3_PROXY_INI_NAME);
+    if !ini_dest.is_file() {
+        fs::write(&ini_dest, ini_bytes)
+            .with_context(|| format!("Failed to write {}", ini_dest.display()))?;
+    }
+
+    let lic_dest = game_dir.join(SDL3_PROXY_LICENSE_NAME);
+    fs::write(&lic_dest, license_bytes)
+        .with_context(|| format!("Failed to write {}", lic_dest.display()))?;
+
+    let meta = Sdl3ProxyMeta {
+        provider: "xan105/InputFusion".to_string(),
+        dll_name: SDL3_PROXY_DLL_NAME.to_string(),
+        dll_sha256: sha256_bytes(dll_bytes),
+    };
+    let meta_json = serde_json::to_string_pretty(&meta)?;
+    fs::write(game_dir.join(SDL3_PROXY_META_NAME), format!("{meta_json}\n"))
+        .with_context(|| format!("Failed to write {}", SDL3_PROXY_META_NAME))?;
+
+    log(&format!(
+        "Installed SDL3 XInput controller proxy ({SDL3_PROXY_DLL_NAME} + {SDL3_PROXY_INI_NAME})."
+    ));
+    #[cfg(target_os = "linux")]
+    log(&format!(
+        "Steam Launch Options for Linux / Proton: {LINUX_DLL_OVERRIDE_LAUNCH_OPT}"
+    ));
+    Ok(())
+}
+
+pub fn remove_sdl3_proxy(game_dir: &Path, log: &mut dyn FnMut(&str)) -> Result<bool> {
+    let meta_path = game_dir.join(SDL3_PROXY_META_NAME);
+    if !meta_path.is_file() {
+        return Ok(false);
+    }
+    for name in [
+        SDL3_PROXY_DLL_NAME,
+        SDL3_PROXY_INI_NAME,
+        SDL3_PROXY_LICENSE_NAME,
+        SDL3_PROXY_META_NAME,
+    ] {
+        let p = game_dir.join(name);
+        if p.is_file() {
+            fs::remove_file(&p)
+                .with_context(|| format!("Failed removing {}", p.display()))?;
+        }
+    }
+    log(&format!(
+        "Removed SDL3 XInput controller proxy ({SDL3_PROXY_DLL_NAME})."
+    ));
+    Ok(true)
+}
+
 pub fn uninstall_mod(
     game_dir: &Path,
     manifest: &PatchManifest,
@@ -505,10 +598,11 @@ pub fn uninstall_mod(
     let has_soundtrack_bak = game_dir
         .join(crate::soundtrack::SOUNDTRACK_BACKUP_DIR)
         .is_dir();
+    let has_managed_proxy = game_dir.join(SDL3_PROXY_META_NAME).is_file();
 
-    if backup.is_none() && !has_soundtrack_bak {
+    if backup.is_none() && !has_soundtrack_bak && !has_managed_proxy {
         bail!(
-            "No verified vanilla v1.08 backup ({INSTALLER_BACKUP_NAME} or {GMLOADER_BACKUP_NAME}) or soundtrack backup found in {}. Use Steam's Verify integrity of game files to restore vanilla.",
+            "No verified vanilla v1.08 backup ({INSTALLER_BACKUP_NAME} or {GMLOADER_BACKUP_NAME}), soundtrack backup, or managed SDL3 proxy found in {}. Use Steam's Verify integrity of game files to restore vanilla.",
             game_dir.display()
         );
     }
@@ -547,6 +641,10 @@ pub fn uninstall_mod(
 
     if has_soundtrack_bak {
         crate::soundtrack::restore_soundtrack(game_dir, log)?;
+    }
+
+    if has_managed_proxy {
+        remove_sdl3_proxy(game_dir, log)?;
     }
 
     inspect_install_state(game_dir, manifest)
@@ -839,5 +937,79 @@ mod tests {
                 .unwrap_err();
         assert!(err.to_string().contains("Unsafe path"));
         assert!(!tmp.path().join("evil.txt").exists());
+    }
+
+    #[test]
+    fn marks_outdated_non_localized_data_win_as_updatable() {
+        let tmp = TempDir::new().unwrap();
+        let game_dir = tmp.path();
+        let vanilla = b"VANILLA_BYTES".to_vec();
+        let old_patched = b"OLD_PATCHED_BYTES".to_vec();
+        fs::write(game_dir.join("data.win"), &old_patched).unwrap();
+        fs::write(game_dir.join(INSTALLER_BACKUP_NAME), &vanilla).unwrap();
+
+        write_install_meta(
+            game_dir,
+            &InstalledMeta {
+                mod_version: "0.1.0".to_string(),
+                installed_sha256: sha256_bytes(&old_patched),
+                localization_name: None,
+                localization_sha256: None,
+            },
+        )
+        .unwrap();
+
+        let manifest = make_manifest(&vanilla, Some(b"NEW_PATCHED_BYTES"), None);
+        let insp = inspect_install_state(game_dir, &manifest).unwrap();
+        assert_eq!(insp.state, InstallState::ModifiedWithVanillaBackup);
+    }
+
+    #[test]
+    fn installs_and_removes_managed_sdl3_proxy_safely() {
+        let tmp = TempDir::new().unwrap();
+        let game_dir = tmp.path().join("Undertale");
+        fs::create_dir_all(&game_dir).unwrap();
+        let vanilla = b"VANILLA_BYTES".to_vec();
+        fs::write(game_dir.join("data.win"), &vanilla).unwrap();
+        let manifest = make_manifest(&vanilla, None, None);
+
+        let mut logs = Vec::new();
+        let mut log_fn = |msg: &str| logs.push(msg.to_string());
+        install_sdl3_proxy(
+            &game_dir,
+            b"FAKE_XINPUT_DLL",
+            b"[SDL]\nHIDAPI=true\n",
+            b"LGPL-3.0",
+            &mut log_fn,
+        )
+        .unwrap();
+
+        assert!(game_dir.join(SDL3_PROXY_DLL_NAME).is_file());
+        assert!(game_dir.join(SDL3_PROXY_INI_NAME).is_file());
+        assert!(game_dir.join(SDL3_PROXY_LICENSE_NAME).is_file());
+        assert!(game_dir.join(SDL3_PROXY_META_NAME).is_file());
+
+        // Existing user-edited InputFusion.ini is preserved on reinstall
+        fs::write(game_dir.join(SDL3_PROXY_INI_NAME), b"custom=1\n").unwrap();
+        install_sdl3_proxy(&game_dir, b"NEW_DLL", b"default\n", b"LGPL", &mut log_fn).unwrap();
+        assert_eq!(
+            fs::read_to_string(game_dir.join(SDL3_PROXY_INI_NAME)).unwrap(),
+            "custom=1\n"
+        );
+
+        let insp = inspect_install_state(&game_dir, &manifest).unwrap();
+        assert!(insp.has_sdl3_proxy);
+        assert!(insp.has_managed_sdl3_proxy);
+
+        let restored = uninstall_mod(&game_dir, &manifest, &mut log_fn).unwrap();
+        assert!(!restored.has_sdl3_proxy);
+        assert!(!restored.has_managed_sdl3_proxy);
+        assert!(!game_dir.join(SDL3_PROXY_DLL_NAME).exists());
+        assert!(!game_dir.join(SDL3_PROXY_META_NAME).exists());
+
+        // Unmanaged user xinput1_3.dll is left untouched by remove_sdl3_proxy
+        fs::write(game_dir.join(SDL3_PROXY_DLL_NAME), b"USER_DLL").unwrap();
+        assert!(!remove_sdl3_proxy(&game_dir, &mut log_fn).unwrap());
+        assert!(game_dir.join(SDL3_PROXY_DLL_NAME).is_file());
     }
 }

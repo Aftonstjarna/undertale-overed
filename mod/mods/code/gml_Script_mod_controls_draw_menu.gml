@@ -309,7 +309,7 @@ if (global.mod_map_listening == 1)
         }
         for (var si = 0; si < 12; si += 1)
         {
-            var si_conn = (si < gp_max && gamepad_is_connected(si));
+            var si_conn = (si < gp_max && gamepad_is_connected(si) && !mod_controls_gp_is_ignored(si));
             for (var gi = 0; gi < 12; gi += 1)
             {
                 if (si_conn) global.mod_map_gp_prev[(si * 12) + gi] = mod_controls_gp_check(si, gp_cands[gi]);
@@ -410,7 +410,7 @@ if (global.mod_map_listening == 1)
     var picked_slot = -1;
     for (var si2 = 0; si2 < gp_max; si2 += 1)
     {
-        if (gamepad_is_connected(si2))
+        if (gamepad_is_connected(si2) && !mod_controls_gp_is_ignored(si2))
         {
             any_modern_gp = 1;
             for (var gi2 = 0; gi2 < 12; gi2 += 1)

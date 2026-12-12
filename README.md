@@ -105,6 +105,7 @@ A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** t
 The native Rust installer (`dist/undertale-overed-installer`) supports both a desktop GUI window and headless CLI commands, with two install methods:
 
 - **Direct Patch (Recommended):** Applies the built-in `bsdiff` patch directly to `data.win` v1.08, verifies SHA-256 checksums, creates a verified `data.win.vanilla.bak` backup, and lets you uninstall cleanly back to vanilla. No Wine, Proton wrapper, or `GMLoader.exe` is required during installation on Linux, Steam Deck, or macOS. Optionally choose an existing Undertale v1.08 localization `data.win` (via GUI **Choose...** or CLI `--localization <FILE>`, supporting both standard IFF and older WinPack/TranslaTale localization builds) to merge translated dialogue, accented fonts, and localized sprites/textures directly with Undertale Overed.
+- **SDL3 Controller Proxy (Pending Human Testing):** Automatically installs the 32-bit `xinput1_3.dll` SDL3 proxy (`xan105/InputFusion` + `InputFusion.ini`, optional via Advanced options / `--no-sdl3-proxy`) next to `UNDERTALE.exe` so XInput slots translate cleanly via SDL3. Removed automatically on uninstall.
 - **GMLoader Overlay:** Extracts the `mods/` archive into your Undertale folder for stacking with other GMLoader mods (and updates `AutoGameStart=false` in `GMLoader.ini` by default on Linux and macOS).
 - **Soundtrack Replacement (FLAC / Lossless OST, Pending Human Testing):** Optionally point the installer (`OST:` folder picker in GUI, or `--soundtrack <DIR>` / `replace-soundtrack` in CLI) at an Undertale FLAC/audio album folder (such as `UNDERTALE Soundtrack`). Requires `ffmpeg` on `PATH` and matches tracks by FLAC Vorbis metadata and filename across 121 in-game music tracks with OST timing, volume, splice, and pitch alignment (`libvorbis` `-q:a 9` by default). If your album includes **Mad Mew Mew** (or `mus_mewmew.*` / `mus_dogshrine_xbox.*`), it automatically writes `mus_mewmew.ogg` and switches the Mad Mew Mew battle to it in-game. Original `.ogg` files are backed up in `soundtrack.vanilla.bak/` and restored cleanly on uninstall or `replace-soundtrack --restore`.
 
@@ -144,6 +145,11 @@ Launch `undertale-overed-installer` (double-click on desktop or run it from a te
 ### Linux & Steam Deck Notes
 
 - **Use the Windows build via Proton:** In Steam, open **Undertale → Properties → Compatibility** and enable **Force the use of a specific Steam Play compatibility tool** (e.g., Proton 10.0 or Proton Experimental) so Steam installs `data.win` (v1.08) rather than the incompatible `assets/game.unx` depot. After switching, run **Direct Patch** natively in `undertale-overed-installer` and launch Undertale from Steam.
+- **SDL3 Controller Proxy on Proton:** Under **Undertale → Properties → General → Launch Options**, paste:
+  ```bash
+  WINEDLLOVERRIDES="xinput1_3=n,b" %command%
+  ```
+  (The installer GUI includes a **LAUNCH:** Copy button right beneath the save folder row on Linux.) This tells Wine/Proton to load the bundled `xinput1_3.dll` next to `UNDERTALE.exe` instead of its built-in library.
 - **FLAC soundtrack replacement:** Make sure `ffmpeg` is installed on your system (e.g., `ffmpeg` via your distribution package manager, Flatpak/Toolbox, or Homebrew on macOS / `winget install Gyan.FFmpeg` on Windows) before converting a FLAC OST folder.
 - **Desktop heart icon (Wayland / Linux):** The installer registers `undertale-overed.png` and `undertale-overed-installer.desktop` under `~/.local/share/` automatically on GUI startup so Wayland taskbars display the Undertale heart icon (`installer/assets/` also includes the standalone PNG, ICO, and `.desktop` files for manual launcher shortcuts).
 - **Steam Input & `AUTO` prompts:** With Steam Input active, Proton exposes controllers as XInput devices so `AUTO` selects Xbox prompts. Pick your controller style in the in-game **PROMPTS** menu or disable Steam Input for Undertale in Steam Properties.
@@ -215,4 +221,5 @@ When `dist/undertale-overed-v1.08.bsdiff`, `dist/patch-manifest.json`, and `dist
 - **UndertaleModTool Team** — [UndertaleModLib & Underanalyzer](https://github.com/UnderminersTeam/UndertaleModTool).
 - **SoBiT (`sobitcorp`)** — [FlacMyGame](https://github.com/sobitcorp/FlacMyGame) for the Undertale OST-to-game track mapping, pitch/gain offsets, and splice recipes adapted into the soundtrack replacer.
 - **MrPowerGamerBR & Butterscotch Contributors** — [Butterscotch Runner](https://github.com/ButterscotchRunner/Butterscotch) for headless GameMaker runtime verification and WinPack/TranslaTale `TPAG` compatibility reference.
+- **`xan105` & SDL Contributors** — [InputFusion](https://github.com/xan105/InputFusion) (LGPL-3.0) and [SDL3](https://github.com/libsdl-org/SDL) for the drop-in 32-bit `xinput1_3.dll` controller proxy.
 - **Stefie Justprince (`eifetx`) & Jason Kottke** — [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) and [Silkscreen](https://github.com/googlefonts/silkscreen) (SIL Open Font License 1.1) embedded in the Rust installer UI.

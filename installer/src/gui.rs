@@ -11,11 +11,12 @@ use eframe::egui::{
 
 use crate::assets::{
     gmloader_zip_available_hint, load_default_manifest, patch_available_hint,
-    resolve_gmloader_zip, resolve_patch,
+    resolve_gmloader_zip, resolve_patch, resolve_sdl3_xinput_dll, sdl3_proxy_available,
+    INPUT_FUSION_INI_BYTES, INPUT_FUSION_LICENSE_BYTES,
 };
 use crate::patch::{
-    inspect_install_state, install_direct_patch, install_gmloader_overlay, uninstall_mod,
-    InstallInspection, InstallState, PatchManifest,
+    inspect_install_state, install_direct_patch, install_gmloader_overlay, install_sdl3_proxy,
+    uninstall_mod, InstallInspection, InstallState, PatchManifest,
 };
 use crate::steam::{detect_save_dir, detect_undertale_installs, infer_steam_root, UndertaleInstall};
 
@@ -422,6 +423,7 @@ pub struct InstallerApp {
     game_dir_text: String,
     mode: InstallMode,
     set_autogamestart_false: bool,
+    install_sdl3_proxy: bool,
     force_reinstall: bool,
     custom_patch_path: Option<PathBuf>,
     custom_zip_path: Option<PathBuf>,
@@ -495,6 +497,7 @@ impl InstallerApp {
             game_dir_text,
             mode: InstallMode::DirectPatch,
             set_autogamestart_false: cfg!(not(target_os = "windows")),
+            install_sdl3_proxy: sdl3_proxy_available(),
             force_reinstall: false,
             custom_patch_path: None,
             custom_zip_path: None,
@@ -577,6 +580,7 @@ impl InstallerApp {
         let mode = self.mode;
         let force = self.force_reinstall;
         let set_autogamestart_false = self.set_autogamestart_false;
+        let want_sdl3_proxy = self.install_sdl3_proxy;
         let custom_patch = self.custom_patch_path.clone();
         let custom_zip = self.custom_zip_path.clone();
         let localization = self.localization_path.clone();
@@ -625,7 +629,8 @@ impl InstallerApp {
                 }
             };
 
-            let res = res.and_then(|insp| {
+            let res = res.and_then(|mut insp| {
+                let mut changed = false;
                 if let Some(ost_dir) = &soundtrack {
                     crate::soundtrack::install_soundtrack(
                         &game_dir,
@@ -633,10 +638,24 @@ impl InstallerApp {
                         crate::soundtrack::DEFAULT_VORBIS_QUALITY,
                         &mut log,
                     )?;
-                    inspect_install_state(&game_dir, &used_manifest)
-                } else {
-                    Ok(insp)
+                    changed = true;
                 }
+                if want_sdl3_proxy {
+                    if let Some(dll_payload) = resolve_sdl3_xinput_dll() {
+                        install_sdl3_proxy(
+                            &game_dir,
+                            &dll_payload.bytes,
+                            INPUT_FUSION_INI_BYTES,
+                            INPUT_FUSION_LICENSE_BYTES,
+                            &mut log,
+                        )?;
+                        changed = true;
+                    }
+                }
+                if changed {
+                    insp = inspect_install_state(&game_dir, &used_manifest)?;
+                }
+                Ok(insp)
             });
 
             let _ = tx.send(UiEvent::ActionDone(res.map_err(|e| format!("{e:#}"))));
@@ -1211,6 +1230,13 @@ impl eframe::App for InstallerApp {
                                                     .color(TASTE_ACCENT),
                                                 );
                                             }
+                                            if insp.has_sdl3_proxy {
+                                                ui.label(
+                                                    egui::RichText::new("· SDL3 PAD")
+                                                        .font(font_micro(10.0))
+                                                        .color(TASTE_OK),
+                                                );
+                                            }
                                         });
 
                                         ui.add(
@@ -1470,6 +1496,12 @@ impl eframe::App for InstallerApp {
                         }
 
                         ui.collapsing("Advanced options", |ui| {
+                            if sdl3_proxy_available() {
+                                ui.checkbox(
+                                    &mut self.install_sdl3_proxy,
+                                    "Install SDL3 controller proxy (xinput1_3.dll via InputFusion)",
+                                );
+                            }
                             if self.mode == InstallMode::DirectPatch {
                                 ui.checkbox(
                                     &mut self.force_reinstall,
@@ -1557,7 +1589,9 @@ impl eframe::App for InstallerApp {
                                 .inspection
                                 .as_ref()
                                 .is_some_and(|i| {
-                                    i.backup_path.is_some() || i.installed_soundtrack.is_some()
+                                    i.backup_path.is_some()
+                                        || i.installed_soundtrack.is_some()
+                                        || i.has_managed_sdl3_proxy
                                 });
 
                         let can_replace_music = !self.busy
@@ -1572,10 +1606,20 @@ impl eframe::App for InstallerApp {
                             (InstallMode::DirectPatch, Some(InstallState::ModInstalled), true) => {
                                 "Reinstall with Localization"
                             }
+                            (
+                                InstallMode::DirectPatch,
+                                Some(InstallState::ModifiedWithVanillaBackup),
+                                true,
+                            ) => "Update with Localization",
                             (InstallMode::DirectPatch, _, true) => "Install with Localization",
                             (InstallMode::DirectPatch, Some(InstallState::ModInstalled), false) => {
                                 "Reinstall Mod"
                             }
+                            (
+                                InstallMode::DirectPatch,
+                                Some(InstallState::ModifiedWithVanillaBackup),
+                                false,
+                            ) => "Update Mod",
                             (InstallMode::DirectPatch, _, false) => "Install Mod",
                             (InstallMode::GmloaderOverlay, _, _) => "Extract Overlay",
                         };
@@ -1583,11 +1627,13 @@ impl eframe::App for InstallerApp {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = 14.0;
                             if primary_button(ui, install_label, can_install).clicked() {
-                                if self
-                                    .inspection
-                                    .as_ref()
-                                    .is_some_and(|i| i.state == InstallState::ModInstalled)
-                                {
+                                if self.inspection.as_ref().is_some_and(|i| {
+                                    matches!(
+                                        i.state,
+                                        InstallState::ModInstalled
+                                            | InstallState::ModifiedWithVanillaBackup
+                                    )
+                                }) {
                                     self.force_reinstall = true;
                                 }
                                 self.trigger_install(ctx);
@@ -1638,16 +1684,48 @@ impl eframe::App for InstallerApp {
                         }
 
                         #[cfg(target_os = "linux")]
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(
-                                    "* Steam Deck / Linux: with Steam Input active, AUTO selects Xbox prompts; choose your controller in the in-game PROMPTS menu or disable Steam Input.",
+                        {
+                            let launch_opt = crate::patch::LINUX_DLL_OVERRIDE_LAUNCH_OPT;
+                            ui.allocate_ui_with_layout(
+                                Vec2::new(row_w, 26.0),
+                                Layout::right_to_left(Align::Center),
+                                |ui| {
+                                    if ui.small_button("Copy").clicked() {
+                                        ctx.copy_text(launch_opt.to_string());
+                                        self.logs.push(
+                                            "Copied Steam Launch Options to clipboard.".to_string(),
+                                        );
+                                    }
+                                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                        ui.label(
+                                            egui::RichText::new("LAUNCH:")
+                                                .font(font_micro(10.0))
+                                                .color(TASTE_INK_SOFT),
+                                        );
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(launch_opt)
+                                                    .font(font_pixel(13.0))
+                                                    .color(TASTE_ACCENT),
+                                            )
+                                            .truncate(),
+                                        )
+                                        .on_hover_text(launch_opt);
+                                    });
+                                },
+                            );
+
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(
+                                        "* Steam Deck / Linux: paste LAUNCH into Undertale -> Properties -> Launch Options so Proton uses the SDL3 controller proxy.",
+                                    )
+                                    .font(font_pixel(13.0))
+                                    .color(TASTE_INK_SOFT),
                                 )
-                                .font(font_pixel(13.0))
-                                .color(TASTE_INK_SOFT),
-                            )
-                            .wrap(),
-                        );
+                                .wrap(),
+                            );
+                        }
 
                         draw_dark_rule(ui);
 

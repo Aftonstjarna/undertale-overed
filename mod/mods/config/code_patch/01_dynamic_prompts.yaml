@@ -77,6 +77,22 @@ gml_Object_obj_time_Step_1:
               if (global.osflavor < 4)
               {
                   gp_idx = global.mod_gp_slot;
+                  var gp_lim = gamepad_get_device_count();
+                  if (gp_lim > 4)
+                  {
+                      gp_lim = 4;
+                  }
+                  for (var ds = 0; ds < gp_lim; ds += 1)
+                  {
+                      if (gamepad_is_connected(ds))
+                      {
+                          if (gamepad_button_check(ds, gp_padu) || gamepad_button_check(ds, gp_padd) || gamepad_button_check(ds, gp_padl) || gamepad_button_check(ds, gp_padr) || abs(gamepad_axis_value(ds, gp_axislh)) > 0.35 || abs(gamepad_axis_value(ds, gp_axislv)) > 0.35)
+                          {
+                              gp_idx = ds;
+                              break;
+                          }
+                      }
+                  }
               }
               if (gamepad_button_check(gp_idx, gp_padu) || gamepad_button_check(gp_idx, gp_padd) || gamepad_button_check(gp_idx, gp_padl) || gamepad_button_check(gp_idx, gp_padr))
               {
@@ -138,7 +154,7 @@ gml_Script_control_update:
       if (global.osflavor >= 4)
           new_state = new_state || mod_controls_gp_check(0, global.button0);
       else if (global.mod_gp_slot >= 0)
-          new_state = new_state || mod_controls_gp_check(global.mod_gp_slot, global.mod_gp_b0);
+          new_state = new_state || mod_controls_gp_any_check(global.mod_gp_b0);
       else if (obj_time.j_ch > 0)
           new_state = new_state || joystick_check_button(obj_time.j_ch, global.button0);
       global.control_new_state[0] = new_state;
@@ -149,7 +165,7 @@ gml_Script_control_update:
       if (global.osflavor >= 4)
           new_state = new_state || mod_controls_gp_check(0, global.button1);
       else if (global.mod_gp_slot >= 0)
-          new_state = new_state || mod_controls_gp_check(global.mod_gp_slot, global.mod_gp_b1);
+          new_state = new_state || mod_controls_gp_any_check(global.mod_gp_b1);
       else if (obj_time.j_ch > 0)
           new_state = new_state || joystick_check_button(obj_time.j_ch, global.button1);
       global.control_new_state[1] = new_state;
@@ -160,7 +176,7 @@ gml_Script_control_update:
       if (global.osflavor >= 4)
           new_state = new_state || mod_controls_gp_check(0, global.button2);
       else if (global.mod_gp_slot >= 0)
-          new_state = new_state || mod_controls_gp_check(global.mod_gp_slot, global.mod_gp_b2);
+          new_state = new_state || mod_controls_gp_any_check(global.mod_gp_b2);
       else if (obj_time.j_ch > 0)
           new_state = new_state || joystick_check_button(obj_time.j_ch, global.button2);
 

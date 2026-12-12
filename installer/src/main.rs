@@ -12,10 +12,13 @@ use std::path::PathBuf;
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 
-use crate::assets::{load_default_manifest, resolve_gmloader_zip, resolve_patch};
+use crate::assets::{
+    load_default_manifest, resolve_gmloader_zip, resolve_patch, resolve_sdl3_xinput_dll,
+    INPUT_FUSION_INI_BYTES, INPUT_FUSION_LICENSE_BYTES,
+};
 use crate::patch::{
     generate_bsdiff_patch, inspect_install_state, install_direct_patch, install_gmloader_overlay,
-    uninstall_mod,
+    install_sdl3_proxy, uninstall_mod, LINUX_DLL_OVERRIDE_LAUNCH_OPT,
 };
 use crate::steam::{detect_save_dir, detect_undertale_installs, infer_steam_root, BuildKind};
 
@@ -88,6 +91,10 @@ enum Commands {
         /// Keep AutoGameStart unchanged in GMLoader.ini instead of setting AutoGameStart=false
         #[arg(long)]
         keep_autogamestart: bool,
+
+        /// Skip installing the bundled SDL3 controller proxy (xinput1_3.dll via InputFusion)
+        #[arg(long)]
+        no_sdl3_proxy: bool,
     },
 
     /// Replace or restore Undertale's music tracks from a FLAC/audio soundtrack folder
@@ -195,6 +202,18 @@ fn main() -> Result<()> {
                 );
             }
             println!("GMLoader: {} (mods/: {})", insp.has_gmloader_exe, insp.has_mods_dir);
+            println!(
+                "SDL3 Pad: {}",
+                if insp.has_managed_sdl3_proxy {
+                    "installed (xinput1_3.dll via InputFusion)"
+                } else if insp.has_sdl3_proxy {
+                    "external xinput1_3.dll present"
+                } else {
+                    "not installed"
+                }
+            );
+            #[cfg(target_os = "linux")]
+            println!("Launch:   {LINUX_DLL_OVERRIDE_LAUNCH_OPT}");
             if let Some(val) = &insp.gmloader_ini_autogamestart {
                 println!("AutoGameStart={val}");
             }
@@ -214,14 +233,17 @@ fn main() -> Result<()> {
             localization,
             audio_quality,
             keep_autogamestart,
+            no_sdl3_proxy,
         }) => {
             let game_dir = resolve_target_game_dir(cli.game_dir)?;
             let mut log = |msg: &str| println!("{msg}");
 
+            let mut used_manifest = load_default_manifest();
             let mut insp = match mode {
                 CliInstallMode::Direct => {
                     let (payload, resolved_manifest) =
                         resolve_patch(patch.as_deref(), manifest.as_deref())?;
+                    used_manifest = resolved_manifest.clone();
                     println!("Loaded {} ({} bytes).", payload.source_label, payload.bytes.len());
                     install_direct_patch(
                         &game_dir,
@@ -238,16 +260,27 @@ fn main() -> Result<()> {
                     }
                     let payload = resolve_gmloader_zip(gmloader_zip.as_deref())?;
                     println!("Loaded {} ({} bytes).", payload.source_label, payload.bytes.len());
-                    let base_manifest = load_default_manifest();
                     install_gmloader_overlay(
                         &game_dir,
                         &payload.bytes,
-                        &base_manifest,
+                        &used_manifest,
                         !keep_autogamestart,
                         &mut log,
                     )?
                 }
             };
+            if !no_sdl3_proxy {
+                if let Some(dll_payload) = resolve_sdl3_xinput_dll() {
+                    install_sdl3_proxy(
+                        &game_dir,
+                        &dll_payload.bytes,
+                        INPUT_FUSION_INI_BYTES,
+                        INPUT_FUSION_LICENSE_BYTES,
+                        &mut log,
+                    )?;
+                    insp = inspect_install_state(&game_dir, &used_manifest)?;
+                }
+            }
             if let Some(ost_dir) = cli.soundtrack.as_deref() {
                 let meta = soundtrack::install_soundtrack(
                     &game_dir,
