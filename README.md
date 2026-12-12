@@ -60,6 +60,19 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds four quality-of-life
 2. Copy the `mods/` folder from `mod/mods` (or extract `dist/undertale-qol-gmloader.zip`) into your Undertale folder, merging with GMLoader's `mods/` directory.
 3. Run `GMLoader.exe` once to patch `data.win` (GMLoader keeps your original file backed up as `backup.win`), then launch Undertale normally.
 
+### Linux / Steam Deck (Proton)
+
+1. **Force Proton in Steam:** Open **Undertale → Properties → Compatibility** and enable **Force the use of a specific Steam Play compatibility tool** (e.g., Proton 10.0 or Proton Experimental). GMLoader patches the Windows `data.win` (v1.08); Undertale's older native Linux `assets/game.unx` depot is incompatible.
+2. **Patch from a terminal:** Extract GMLoader and `mods/` (from `mod/mods` or `dist/undertale-qol-gmloader.zip`) into `~/.local/share/Steam/steamapps/common/Undertale/`, set `AutoGameStart=false` in `GMLoader.ini` so GMLoader skips launching `UNDERTALE.exe` outside Steam, and run `GMLoader.exe` once in an interactive terminal (it requires a real terminal for console input/title calls):
+   ```bash
+   cd ~/.local/share/Steam/steamapps/common/Undertale
+   WINEPREFIX="$HOME/.local/share/Steam/steamapps/compatdata/391540/pfx" \
+     "$HOME/.local/share/Steam/steamapps/common/Proton 10.0/files/bin/wine64" GMLoader.exe
+   ```
+   Press any key when GMLoader finishes patching `data.win`, then launch Undertale normally from Steam.
+3. **Steam Input & prompts:** When Steam Input is active on Linux or Steam Deck, Proton presents PlayStation, Switch, and Deck controllers as XInput devices, so `AUTO` shows Xbox prompts. Choose your controller in the in-game **PROMPTS** stepper (Title Screen Settings or Overworld `CFG`) or disable Steam Input for Undertale in Steam Properties.
+4. **Saves, config, and restoring:** Under Proton, `config.ini` and `achievements.ini` are stored alongside your saves in `~/.local/share/Steam/steamapps/compatdata/391540/pfx/drive_c/users/steamuser/AppData/Local/UNDERTALE/`. To restore vanilla, copy `backup.win` back over `data.win` or verify files in Steam (and delete any stale `backup.win` before re-patching with GMLoader).
+
 ---
 
 ## Building & Verifying from Source
