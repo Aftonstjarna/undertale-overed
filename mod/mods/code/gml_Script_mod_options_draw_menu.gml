@@ -1,4 +1,4 @@
-// Draws 320x240 QoL Options sub-menu at (argument0, argument1).
+// Draws 320x240 Overed Options sub-menu at (argument0, argument1).
 // Returns 1 when user backs out, 0 otherwise.
 var x0 = argument0;
 var y0 = argument1;
@@ -84,7 +84,7 @@ ossafe_fill_rectangle(x0 + 11, y0 + 11, x0 + 309, y0 + 229);
 
 scr_setfont(fnt_maintext);
 draw_set_color(c_white);
-draw_text(x0 + 20, y0 + 16, "QOL OPTIONS");
+draw_text(x0 + 20, y0 + 16, "OVERED OPTIONS");
 draw_set_color(c_ltgray);
 scr_drawtext_icons(x0 + 236, y0 + 16, "\*X Back");
 draw_set_color(c_white);

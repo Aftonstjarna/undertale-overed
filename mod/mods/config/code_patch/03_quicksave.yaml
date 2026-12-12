@@ -170,7 +170,7 @@ gml_Object_obj_overworldcontroller_Draw_0:
           draw_text(192 + panel_x, 93 + yy, "< " + mod_border_name(global.screen_border_id) + " >");
 
           if (global.mod_cfg_cursor == 3) draw_set_color(c_yellow); else draw_set_color(c_white);
-          draw_text(122 + panel_x, 111 + yy, "QOL OPTIONS");
+          draw_text(122 + panel_x, 111 + yy, "OVERED");
           draw_text(218 + panel_x, 111 + yy, "OPEN >");
 
           var unl_cnt = 0;

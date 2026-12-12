@@ -487,7 +487,7 @@ gml_Object_obj_settingsmenu_Draw_0:
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 134, "QOL OPTIONS");
+          draw_text(20, 134, "OVERED");
           draw_text(114, 134, "OPEN >");
 
           if (has_pad)
