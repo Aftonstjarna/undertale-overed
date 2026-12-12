@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
@@ -259,6 +259,7 @@ struct PushStringSite {
     instr_idx: usize,
     /// Byte offset of the 4-byte `u32` string ID operand relative to the start of `CODE` chunk data.
     rel_operand_offset: usize,
+    str_id: usize,
     text: String,
 }
 
@@ -672,6 +673,7 @@ impl GmsData {
                             push_strings.push(PushStringSite {
                                 instr_idx: instr_count,
                                 rel_operand_offset: pc - code_span.start,
+                                str_id,
                                 text,
                             });
                             pc += 4;
@@ -728,17 +730,27 @@ impl GmsData {
 struct StringPool {
     strings: Vec<String>,
     str_to_id: HashMap<String, usize>,
+    free_slots: VecDeque<usize>,
 }
 
 impl StringPool {
+    #[cfg(test)]
     fn from_base(base: Vec<String>) -> Self {
+        Self::from_base_with_free(base, Vec::new())
+    }
+
+    fn from_base_with_free(base: Vec<String>, free_slots: Vec<usize>) -> Self {
+        let free_set: HashSet<usize> = free_slots.iter().copied().collect();
         let mut str_to_id = HashMap::with_capacity(base.len() + 4096);
         for (id, s) in base.iter().enumerate() {
-            str_to_id.entry(s.clone()).or_insert(id);
+            if !free_set.contains(&id) {
+                str_to_id.entry(s.clone()).or_insert(id);
+            }
         }
         Self {
             strings: base,
             str_to_id,
+            free_slots: free_slots.into(),
         }
     }
 
@@ -746,8 +758,13 @@ impl StringPool {
         if let Some(&id) = self.str_to_id.get(s) {
             return id;
         }
-        let id = self.strings.len();
         let owned = s.to_owned();
+        if let Some(slot) = self.free_slots.pop_front() {
+            self.strings[slot] = owned.clone();
+            self.str_to_id.insert(owned, slot);
+            return slot;
+        }
+        let id = self.strings.len();
         self.strings.push(owned.clone());
         self.str_to_id.insert(owned, id);
         id
@@ -792,14 +809,142 @@ fn push_texts_equal(a: &RawCodeEntry, b: &RawCodeEntry) -> bool {
 }
 
 fn build_textdata_map<'a>(sites: &'a [PushStringSite]) -> HashMap<&'a str, &'a str> {
-    // Compiled GML pushes ds_map_add(map, key, val) arguments in reverse: val, key, map.
+    // Compiled GML pushes ds_map_add(map, key, val) arguments in reverse: Push.s val, Conv, Push.s key.
     let mut map = HashMap::new();
     let mut i = 0usize;
     while i + 1 < sites.len() {
-        map.insert(sites[i + 1].text.as_str(), sites[i].text.as_str());
-        i += 2;
+        if sites[i + 1].instr_idx == sites[i].instr_idx + 2 {
+            map.insert(sites[i + 1].text.as_str(), sites[i].text.as_str());
+            i += 2;
+        } else {
+            i += 1;
+        }
     }
     map
+}
+
+fn extract_textdata_keys(sites: &[PushStringSite]) -> HashSet<&str> {
+    let mut keys = HashSet::new();
+    let mut i = 0usize;
+    while i + 1 < sites.len() {
+        if sites[i + 1].instr_idx == sites[i].instr_idx + 2 {
+            keys.insert(sites[i + 1].text.as_str());
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    keys
+}
+
+fn collect_pinned_str_ids(qol: &GmsData, qol_bytes: &[u8]) -> Result<HashSet<usize>> {
+    let mut pinned = HashSet::with_capacity(20_000);
+    let mut pin = |ptr: u32, nullable: bool| -> Result<()> {
+        if ptr == 0 {
+            if !nullable {
+                bail!("Unexpected null pinned string pointer");
+            }
+            return Ok(());
+        }
+        let id = GmsData::resolve_str_id(&qol.str_ptr_to_id, ptr)?;
+        pinned.insert(id);
+        Ok(())
+    };
+
+    let gen8 = *qol.chunks.get(b"GEN8").context("Missing GEN8 chunk")?;
+    for off in [4usize, 8, 40, 100] {
+        pin(read_u32_at(qol_bytes, gen8.start + off)?, false)?;
+    }
+
+    let optn = *qol.chunks.get(b"OPTN").context("Missing OPTN chunk")?;
+    let const_cnt = read_u32_at(qol_bytes, optn.start + 60)? as usize;
+    for i in 0..const_cnt {
+        pin(read_u32_at(qol_bytes, optn.start + 64 + i * 8)?, true)?;
+        pin(read_u32_at(qol_bytes, optn.start + 68 + i * 8)?, true)?;
+    }
+
+    let sond = *qol.chunks.get(b"SOND").context("Missing SOND chunk")?;
+    for ptr in read_pointer_table(qol_bytes, sond)? {
+        for off in [0usize, 8, 12] {
+            pin(read_u32_at(qol_bytes, ptr + off)?, true)?;
+        }
+    }
+
+    for name in [b"PATH", b"SCPT", b"CODE"] {
+        let span = *qol.chunks.get(name).context("Missing pointer chunk")?;
+        for ptr in read_pointer_table(qol_bytes, span)? {
+            pin(read_u32_at(qol_bytes, ptr)?, false)?;
+        }
+    }
+
+    let objt = *qol.chunks.get(b"OBJT").context("Missing OBJT chunk")?;
+    for obj_p in read_pointer_table(qol_bytes, objt)? {
+        pin(read_u32_at(qol_bytes, obj_p)?, false)?;
+        let vcnt = read_u32_at(qol_bytes, obj_p + 64)? as usize;
+        let ev_pos = obj_p + 80 + vcnt * 8;
+        let et_cnt = read_u32_at(qol_bytes, ev_pos)? as usize;
+        for et in 0..et_cnt {
+            let et_p = read_u32_at(qol_bytes, ev_pos + 4 + et * 4)? as usize;
+            let se_cnt = read_u32_at(qol_bytes, et_p)? as usize;
+            for se in 0..se_cnt {
+                let se_p = read_u32_at(qol_bytes, et_p + 4 + se * 4)? as usize;
+                let act_cnt = read_u32_at(qol_bytes, se_p + 4)? as usize;
+                for act in 0..act_cnt {
+                    let act_p = read_u32_at(qol_bytes, se_p + 8 + act * 4)? as usize;
+                    pin(read_u32_at(qol_bytes, act_p + 28)?, true)?;
+                }
+            }
+        }
+    }
+
+    let room = *qol.chunks.get(b"ROOM").context("Missing ROOM chunk")?;
+    for r_p in read_pointer_table(qol_bytes, room)? {
+        pin(read_u32_at(qol_bytes, r_p)?, false)?;
+        pin(read_u32_at(qol_bytes, r_p + 4)?, true)?;
+    }
+
+    let vari = *qol.chunks.get(b"VARI").context("Missing VARI chunk")?;
+    let mut rel = 12usize;
+    while rel + 20 <= vari.len() {
+        pin(read_u32_at(qol_bytes, vari.start + rel)?, false)?;
+        rel += 20;
+    }
+
+    let func = *qol.chunks.get(b"FUNC").context("Missing FUNC chunk")?;
+    let fcnt = read_u32_at(qol_bytes, func.start)? as usize;
+    for i in 0..fcnt {
+        pin(read_u32_at(qol_bytes, func.start + 4 + i * 12)?, false)?;
+    }
+    let mut pos = func.start + 4 + fcnt * 12;
+    let cl_cnt = read_u32_at(qol_bytes, pos)? as usize;
+    pos += 4;
+    for _ in 0..cl_cnt {
+        let lcnt = read_u32_at(qol_bytes, pos)? as usize;
+        pos += 4;
+        pin(read_u32_at(qol_bytes, pos)?, false)?;
+        pos += 4;
+        for _ in 0..lcnt {
+            pin(read_u32_at(qol_bytes, pos + 4)?, false)?;
+            pos += 8;
+        }
+    }
+
+    for sp in &qol.sprites {
+        pinned.insert(sp.name_str_id);
+    }
+    for bg in &qol.backgrounds {
+        pinned.insert(bg.name_str_id);
+    }
+    for f in &qol.fonts {
+        pinned.insert(f.name_str_id);
+        if let Some(ref d) = f.display_name {
+            if let Some(id) = qol.strings.iter().position(|s| s == d) {
+                pinned.insert(id);
+            }
+        }
+    }
+
+    Ok(pinned)
 }
 
 struct MergedFont {
@@ -1448,8 +1593,6 @@ pub fn merge_localization(
         );
     }
 
-    let mut pool = StringPool::from_base(qol.strings.clone());
-
     // 1. Merge TXTR pages (raw PNG bytes verbatim)
     let van_tx_len = vanilla.txtr.len();
     let mut merged_txtr = qol.txtr.clone();
@@ -1495,57 +1638,7 @@ pub fn merge_localization(
         }
     }
 
-    // 3. Merge FONTs
-    let mut updated_fonts = 0usize;
-    let mut merged_fonts = Vec::with_capacity(qol.fonts.len());
-    for i in 0..qol.fonts.len() {
-        let qf = &qol.fonts[i];
-        if i < vanilla.fonts.len() {
-            let lf = &loc.fonts[i];
-            let mapped_tpag = *tpag_map
-                .get(lf.tpag_idx)
-                .with_context(|| format!("FONT[{i}] TPAG index {} out of range", lf.tpag_idx))?;
-            if qf.glyphs != lf.glyphs
-                || qf.tpag_idx != mapped_tpag
-                || qf.range_end != lf.range_end
-            {
-                updated_fonts += 1;
-            }
-            merged_fonts.push(MergedFont {
-                name_str_id: qf.name_str_id,
-                display_name_str_id: lf.display_name.as_deref().map(|s| pool.intern(s)),
-                em_size_raw: lf.em_size_raw,
-                bold: lf.bold,
-                italic: lf.italic,
-                range_start: lf.range_start,
-                charset: lf.charset,
-                anti_alias: lf.anti_alias,
-                range_end: lf.range_end,
-                tpag_idx: mapped_tpag,
-                scale_x: lf.scale_x,
-                scale_y: lf.scale_y,
-                glyphs: lf.glyphs.clone(),
-            });
-        } else {
-            merged_fonts.push(MergedFont {
-                name_str_id: qf.name_str_id,
-                display_name_str_id: qf.display_name.as_deref().map(|s| pool.intern(s)),
-                em_size_raw: qf.em_size_raw,
-                bold: qf.bold,
-                italic: qf.italic,
-                range_start: qf.range_start,
-                charset: qf.charset,
-                anti_alias: qf.anti_alias,
-                range_end: qf.range_end,
-                tpag_idx: qf.tpag_idx,
-                scale_x: qf.scale_x,
-                scale_y: qf.scale_y,
-                glyphs: qf.glyphs.clone(),
-            });
-        }
-    }
-
-    // 4. Merge SPRTs and BGNDs
+    // 3. Merge SPRTs and BGNDs
     let mut merged_sprites = qol.sprites.clone();
     let mut updated_sprites = 0usize;
     for i in 0..vanilla.sprites.len() {
@@ -1611,10 +1704,7 @@ pub fn merge_localization(
         qb.tpag_idx = mapped_tex;
     }
 
-    // 5. Merge localized strings inside CODE in-place (preserves all bytecode offsets & length)
-    let code_span = *qol.chunks.get(b"CODE").context("Missing CODE chunk")?;
-    let mut code_bytes = qol_bytes[code_span.start..code_span.end].to_vec();
-
+    // 4. Plan localized Push.s patches across CODE using key-safe textdata matching
     let van_codes_by_name: HashMap<&str, usize> = vanilla
         .codes
         .iter()
@@ -1628,6 +1718,13 @@ pub fn merge_localization(
         .map(|(i, c)| (c.name.as_str(), i))
         .collect();
 
+    let vanilla_text_keys: HashSet<&str> = van_codes_by_name
+        .get("gml_Script_textdata_en")
+        .map(|&idx| extract_textdata_keys(&vanilla.codes[idx].push_strings))
+        .unwrap_or_default();
+
+    let mut pending_patches: Vec<(usize, usize, String)> = Vec::new();
+    let mut patched_offsets: HashSet<usize> = HashSet::new();
     let mut translated_strings = 0usize;
     let mut translated_scripts = 0usize;
 
@@ -1656,7 +1753,33 @@ pub fn merge_localization(
             && q_code.opcodes == v_code.opcodes
             && push_texts_equal(q_code, v_code);
 
-        if q_matches_vanilla {
+        if q_code.name == "gml_Script_textdata_en" || q_code.name == "gml_Script_textdata_ja" {
+            let kv = build_textdata_map(&l_code.push_strings);
+            let mut i = 0usize;
+            while i + 1 < q_code.push_strings.len() {
+                let val_site = &q_code.push_strings[i];
+                let key_site = &q_code.push_strings[i + 1];
+                if key_site.instr_idx == val_site.instr_idx + 2 {
+                    if let Some(&loc_val) = kv.get(key_site.text.as_str()) {
+                        if val_site.text != loc_val
+                            && !vanilla_text_keys.contains(loc_val)
+                            && patched_offsets.insert(val_site.rel_operand_offset)
+                        {
+                            pending_patches.push((
+                                val_site.rel_operand_offset,
+                                val_site.str_id,
+                                loc_val.to_string(),
+                            ));
+                            translated_strings += 1;
+                            script_changed = true;
+                        }
+                    }
+                    i += 2;
+                } else {
+                    i += 1;
+                }
+            }
+        } else if q_matches_vanilla {
             if l_code.instr_count == q_code.instr_count {
                 let l_by_idx: HashMap<usize, &str> = l_code
                     .push_strings
@@ -1664,36 +1787,23 @@ pub fn merge_localization(
                     .map(|s| (s.instr_idx, s.text.as_str()))
                     .collect();
                 for q_site in &q_code.push_strings {
+                    if vanilla_text_keys.contains(q_site.text.as_str()) {
+                        continue;
+                    }
                     if let Some(&loc_str) = l_by_idx.get(&q_site.instr_idx) {
-                        if q_site.text != loc_str {
-                            let new_id = pool.intern(loc_str) as u32;
-                            write_u32_at(&mut code_bytes, q_site.rel_operand_offset, new_id)?;
+                        if q_site.text != loc_str
+                            && !vanilla_text_keys.contains(loc_str)
+                            && patched_offsets.insert(q_site.rel_operand_offset)
+                        {
+                            pending_patches.push((
+                                q_site.rel_operand_offset,
+                                q_site.str_id,
+                                loc_str.to_string(),
+                            ));
                             translated_strings += 1;
                             script_changed = true;
                         }
                     }
-                }
-            } else if q_code.name == "gml_Script_textdata_en"
-                || q_code.name == "gml_Script_textdata_ja"
-            {
-                let kv = build_textdata_map(&l_code.push_strings);
-                let mut i = 0usize;
-                while i + 1 < q_code.push_strings.len() {
-                    let val_site = &q_code.push_strings[i];
-                    let key_site = &q_code.push_strings[i + 1];
-                    if val_site.instr_idx + 1 == key_site.instr_idx {
-                        if let Some(&loc_val) = kv.get(key_site.text.as_str()) {
-                            if val_site.text != loc_val {
-                                let new_id = pool.intern(loc_val) as u32;
-                                write_u32_at(&mut code_bytes, val_site.rel_operand_offset, new_id)?;
-                                translated_strings += 1;
-                                script_changed = true;
-                            }
-                            i += 2;
-                            continue;
-                        }
-                    }
-                    i += 1;
                 }
             }
         } else if l_code.instr_count == v_code.instr_count {
@@ -1705,7 +1815,11 @@ pub fn merge_localization(
             let mut local_map: HashMap<&str, Option<&str>> = HashMap::new();
             for l_site in &l_code.push_strings {
                 if let Some(&v_str) = v_by_idx.get(&l_site.instr_idx) {
-                    if v_str != l_site.text && !is_identifier_like(v_str) {
+                    if v_str != l_site.text
+                        && !is_identifier_like(v_str)
+                        && !vanilla_text_keys.contains(v_str)
+                        && !vanilla_text_keys.contains(l_site.text.as_str())
+                    {
                         local_map
                             .entry(v_str)
                             .and_modify(|slot| {
@@ -1719,9 +1833,14 @@ pub fn merge_localization(
             }
             for q_site in &q_code.push_strings {
                 if let Some(Some(loc_str)) = local_map.get(q_site.text.as_str()) {
-                    if q_site.text != *loc_str {
-                        let new_id = pool.intern(loc_str) as u32;
-                        write_u32_at(&mut code_bytes, q_site.rel_operand_offset, new_id)?;
+                    if q_site.text != *loc_str
+                        && patched_offsets.insert(q_site.rel_operand_offset)
+                    {
+                        pending_patches.push((
+                            q_site.rel_operand_offset,
+                            q_site.str_id,
+                            (*loc_str).to_string(),
+                        ));
                         translated_strings += 1;
                         script_changed = true;
                     }
@@ -1734,7 +1853,85 @@ pub fn merge_localization(
         }
     }
 
-    // 6. Merge captions (GEN8 display_name + ROOM captions)
+    // 5. Reclaim unpinned STRG slots freed by replaced Push.s strings so STRG stays <= 65,535
+    let pinned_str_ids = collect_pinned_str_ids(&qol, qol_bytes)?;
+    let mut code_ref_count = vec![0usize; qol.strings.len()];
+    let mut counted_offsets: HashSet<usize> = HashSet::new();
+    for c in &qol.codes {
+        for site in &c.push_strings {
+            if counted_offsets.insert(site.rel_operand_offset) {
+                code_ref_count[site.str_id] += 1;
+            }
+        }
+    }
+    for &(_, old_str_id, _) in &pending_patches {
+        if code_ref_count[old_str_id] > 0 {
+            code_ref_count[old_str_id] -= 1;
+        }
+    }
+    let free_slots: Vec<usize> = (0..qol.strings.len())
+        .filter(|id| !pinned_str_ids.contains(id) && code_ref_count[*id] == 0)
+        .collect();
+    let mut pool = StringPool::from_base_with_free(qol.strings.clone(), free_slots);
+
+    let code_span = *qol.chunks.get(b"CODE").context("Missing CODE chunk")?;
+    let mut code_bytes = qol_bytes[code_span.start..code_span.end].to_vec();
+    for (rel_off, _old_id, new_text) in pending_patches {
+        let new_id = pool.intern(&new_text) as u32;
+        write_u32_at(&mut code_bytes, rel_off, new_id)?;
+    }
+
+    // 6. Merge FONTs (after free-slot StringPool construction so font display names intern safely)
+    let mut updated_fonts = 0usize;
+    let mut merged_fonts = Vec::with_capacity(qol.fonts.len());
+    for i in 0..qol.fonts.len() {
+        let qf = &qol.fonts[i];
+        if i < vanilla.fonts.len() {
+            let lf = &loc.fonts[i];
+            let mapped_tpag = *tpag_map
+                .get(lf.tpag_idx)
+                .with_context(|| format!("FONT[{i}] TPAG index {} out of range", lf.tpag_idx))?;
+            if qf.glyphs != lf.glyphs
+                || qf.tpag_idx != mapped_tpag
+                || qf.range_end != lf.range_end
+            {
+                updated_fonts += 1;
+            }
+            merged_fonts.push(MergedFont {
+                name_str_id: qf.name_str_id,
+                display_name_str_id: lf.display_name.as_deref().map(|s| pool.intern(s)),
+                em_size_raw: lf.em_size_raw,
+                bold: lf.bold,
+                italic: lf.italic,
+                range_start: lf.range_start,
+                charset: lf.charset,
+                anti_alias: lf.anti_alias,
+                range_end: lf.range_end,
+                tpag_idx: mapped_tpag,
+                scale_x: lf.scale_x,
+                scale_y: lf.scale_y,
+                glyphs: lf.glyphs.clone(),
+            });
+        } else {
+            merged_fonts.push(MergedFont {
+                name_str_id: qf.name_str_id,
+                display_name_str_id: qf.display_name.as_deref().map(|s| pool.intern(s)),
+                em_size_raw: qf.em_size_raw,
+                bold: qf.bold,
+                italic: qf.italic,
+                range_start: qf.range_start,
+                charset: qf.charset,
+                anti_alias: qf.anti_alias,
+                range_end: qf.range_end,
+                tpag_idx: qf.tpag_idx,
+                scale_x: qf.scale_x,
+                scale_y: qf.scale_y,
+                glyphs: qf.glyphs.clone(),
+            });
+        }
+    }
+
+    // 7. Merge captions (GEN8 display_name + ROOM captions)
     let display_name_override = if loc.display_name != vanilla.display_name {
         Some(pool.intern(&loc.display_name))
     } else {
@@ -1950,5 +2147,44 @@ mod tests {
         assert_eq!(parsed.txtr.len(), 38);
         assert_eq!(parsed.fonts[0].glyphs.len(), 151);
         assert_eq!(parsed.sprites.len(), 2703);
+        assert!(
+            parsed.strings.len() <= 65_535,
+            "STRG count {} exceeded 16-bit threshold 65535",
+            parsed.strings.len()
+        );
+
+        let draw77 = parsed
+            .codes
+            .iter()
+            .find(|c| c.name == "gml_Object_obj_time_Draw_77")
+            .unwrap();
+        assert!(
+            draw77.push_strings.iter().any(|s| s.text == "trophy_install"),
+            "obj_time_Draw_77 must preserve scr_gettext lookup key 'trophy_install'"
+        );
+
+        let vanilla = GmsData::parse(&van_bytes).unwrap();
+        let van_td = vanilla
+            .codes
+            .iter()
+            .find(|c| c.name == "gml_Script_textdata_en")
+            .unwrap();
+        let mrg_td = parsed
+            .codes
+            .iter()
+            .find(|c| c.name == "gml_Script_textdata_en")
+            .unwrap();
+        let van_keys = extract_textdata_keys(&van_td.push_strings);
+        let mrg_map = build_textdata_map(&mrg_td.push_strings);
+        for key in &van_keys {
+            assert!(
+                mrg_map.contains_key(key),
+                "Merged textdata_en lost key {key:?}"
+            );
+        }
+        assert_eq!(mrg_map.get("item_name_0").copied(), Some(" "));
+        assert_eq!(mrg_map.get("item_name_1").copied(), Some("Doce Monstro"));
+        assert!(mrg_map["obj_introimage_70"].starts_with("Há muito tempo^1, dois"));
+        assert!(mrg_map["obj_introimage_71"].starts_with("Um dia^1, uma guerra"));
     }
 }
