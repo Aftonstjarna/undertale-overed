@@ -83,7 +83,15 @@ def run_gmloader(env_dir: Path, timeout_s: int = 120) -> str:
     return out.decode(errors="replace")
 
 
-def write_ini(path: Path, *, check_hash: bool, compile_builtin: bool, compile_pre: bool, compile_gml: bool) -> None:
+def write_ini(
+    path: Path,
+    *,
+    check_hash: bool,
+    compile_builtin: bool,
+    compile_pre: bool,
+    compile_gml: bool,
+    compile_post: bool = False,
+) -> None:
     content = f"""AutoGameStart=false
 AutoDeleteBackup=false
 CheckHash={"true" if check_hash else "false"}
@@ -120,7 +128,7 @@ ImportPostCSX=mods\\csx\\post
 ImportAfterCSX=mods\\csx\\after
 CompilePreCSX={"true" if compile_pre else "false"}
 CompileBuiltinCSX={"true" if compile_builtin else "false"}
-CompilePostCSX=false
+CompilePostCSX={"true" if compile_post else "false"}
 CompileAfterCSX=false
 CompileGML={"true" if compile_gml else "false"}
 CompileASM=true
@@ -166,6 +174,7 @@ def build_mod() -> None:
         compile_builtin=True,
         compile_pre=True,
         compile_gml=True,
+        compile_post=True,
     )
 
     print("4. Running GMLoader compile pass under Proton Wine...")
@@ -228,23 +237,37 @@ def verify_patched_data() -> None:
         "mod_controls_quicksave_pressed",
         "mod_controls_reset_defaults",
         "mod_controls_draw_menu",
+        "mod_display_mode_name",
+        "mod_border_name",
+        "mod_display_update",
+        "mod_draw_screen_border",
+        "mod_draw_armor",
+        "mod_options_draw_menu",
+        "mod_60fps_should_run",
+        "mod_60fps_reset",
+        "mod_60fps_begin_step",
+        "mod_60fps_pre_draw",
     ]
     expected_code_checks = {
-        "gml_Object_obj_time_Create_0": ["mod_prompts_init"],
-        "gml_Object_obj_time_Step_1": ["mod_prompts_update", "mod_controls_quicksave_pressed", "mod_quicksave_can_save", "mod_set_fullscreen", "mod_fullscreen"],
+        "gml_Object_obj_time_Create_0": ["mod_prompts_init", "application_surface_enable"],
+        "gml_Object_obj_time_Step_1": ["mod_prompts_update", "mod_display_update", "mod_60fps_begin_step", "mod_controls_quicksave_pressed", "mod_quicksave_can_save", "mod_set_fullscreen", "mod_fullscreen", "mod_bug_fixes"],
         "gml_Object_obj_time_Draw_64": ["mod_achievements_draw_toast", "mod_draw_window_title"],
+        "gml_Object_obj_time_Draw_76": ["mod_60fps_pre_draw", "display_set_gui_size"],
+        "gml_Object_obj_time_Draw_77": ["mod_draw_screen_border", "mod_display_wide_active"],
         "gml_Script_mod_draw_window_title": ["window_get_caption", "mod_title_overlay"],
         "gml_Script_control_update": ["mod_gp_slot", "mod_gp_b0", "mod_kb_b0", "mod_controls_gp_check"],
         "gml_Script_scr_replace_buttons_pc": ["mod_prompts_effective_style", "mod_controls_key_name"],
         "gml_Script_scr_getbuttonsprite": ["mod_controls_gp_sprite"],
-        "gml_Object_obj_settingsmenu_Create_0": ["mod_ach_open", "mod_ctrl_open"],
+        "gml_Object_obj_settingsmenu_Create_0": ["mod_ach_open", "mod_ctrl_open", "mod_opt_open"],
         "gml_Object_obj_settingsmenu_Step_0": ["mod_prompts_save"],
-        "gml_Object_obj_settingsmenu_Draw_0": ["PROMPTS", "TROPHIES", "SPRINT", "FULLSCREEN", "TITLE HUD", "CONTROLS", "mod_set_fullscreen", "mod_achievements_draw_menu", "mod_controls_draw_menu"],
+        "gml_Object_obj_settingsmenu_Draw_0": ["PROMPTS", "DISPLAY", "BORDER", "QOL OPTIONS", "TROPHIES", "CONTROLS", "mod_options_draw_menu", "mod_achievements_draw_menu", "mod_controls_draw_menu"],
         "gml_Object_obj_overworldcontroller_Create_0": ["mod_cfg_cursor"],
-        "gml_Object_obj_overworldcontroller_Draw_0": ["mod_quicksave_can_save", "mod_achievements_draw_menu", "mod_controls_draw_menu", "FULLSCREEN", "TITLE HUD", "mod_set_fullscreen", "CONTROLS", "PROMPTS"],
+        "gml_Object_obj_overworldcontroller_Draw_0": ["mod_quicksave_can_save", "mod_options_draw_menu", "mod_achievements_draw_menu", "mod_controls_draw_menu", "DISPLAY", "BORDER", "QOL OPTIONS", "CONTROLS", "PROMPTS"],
         "gml_Object_obj_mainchara_Create_0": ["frisk_xrun_frame", "rq_sprinting"],
-        "gml_Object_obj_mainchara_Step_0": ["mod_sprint_enabled", "mod_controls_sprint_held", "spr_friskrunr", "place_meeting"],
-        "gml_Object_obj_mainchara_Draw_0": ["spr_friskrunr", "room_water_waterfall3", "inwater"],
+        "gml_Object_obj_mainchara_Step_0": ["mod_60fps_sub", "mod_sprint_enabled", "mod_controls_sprint_held", "spr_friskrunr", "place_meeting", "mod_bug_fixes"],
+        "gml_Object_obj_mainchara_Step_2": ["mod_display_wide_active", "clamp"],
+        "gml_Object_obj_mainchara_Draw_0": ["spr_friskrunr", "room_water_waterfall3", "inwater", "mod_draw_armor"],
+        "gml_Object_obj_heart_Step_0": ["mod_60fps_sub", "mod_bug_fixes", "obj_uborder.y"],
         "gml_Object_obj_dogshrine_Create_0": ["dogshrine"],
         "gml_Object_obj_kitchenchecker_Create_0": ["obj_doorXmusicfade"],
         "gml_Object_obj_kitchenchecker_Alarm_2": ["obj_doorXmusicfade"],
@@ -293,6 +316,12 @@ def verify_patched_data() -> None:
         "CheckSprite(\"button_nsw_b\", 1, 13, 14);",
         "CheckSprite(\"button_deck_a\", 1, 13, 14);",
         "CheckSprite(\"button_gen_south\", 1, 12, 14);",
+        "CheckSprite(\"spr_mod_border_line\", 1, 960, 540);",
+        "CheckSprite(\"spr_mod_border_ruins\", 1, 960, 540);",
+        "CheckSprite(\"spr_mod_border_rad\", 1, 960, 540);",
+        "CheckSprite(\"spr_armor_ribbon_d\", 1, 20, 30);",
+        "CheckSprite(\"spr_armor_cowboy_r\", 1, 20, 30);",
+        "CheckSprite(\"spr_armor_temmie_u\", 1, 20, 30);",
         "",
         "var runr = Data.Sprites.ByName(\"spr_friskrunr\");",
         "if (runr != null && (runr.MarginTop != 19 || runr.MarginBottom != 29)) errors.Add($\"spr_friskrunr bbox top={runr.MarginTop} bottom={runr.MarginBottom}\");",

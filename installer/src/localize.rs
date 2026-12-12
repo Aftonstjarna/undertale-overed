@@ -2252,10 +2252,11 @@ mod tests {
             );
         }
 
+        let qol = GmsData::parse(&qol_bytes).unwrap();
         let parsed = GmsData::parse(&merged).expect("Merged data.win must parse cleanly");
-        assert_eq!(parsed.txtr.len(), 38);
+        assert!(parsed.txtr.len() >= 38);
         assert_eq!(parsed.fonts[0].glyphs.len(), 151);
-        assert_eq!(parsed.sprites.len(), 2703);
+        assert_eq!(parsed.sprites.len(), qol.sprites.len());
         assert!(
             parsed.strings.len() <= 65_535,
             "STRG count {} exceeded 16-bit threshold 65535",

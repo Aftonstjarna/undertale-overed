@@ -35,6 +35,10 @@ REQUIRED_QOL_GLOBALS = (
     "mod_sprint_enabled",
     "mod_fullscreen",
     "mod_title_overlay",
+    "mod_display_mode",
+    "mod_60fps",
+    "mod_visible_armor",
+    "mod_bug_fixes",
     "mod_kb_sprint",
     "mod_kb_quicksave",
 )
@@ -44,6 +48,10 @@ REQUIRED_CONFIG_MOD_KEYS = (
     "sprint_enabled",
     "fullscreen",
     "title_overlay",
+    "display_mode",
+    "fps_60",
+    "visible_armor",
+    "bug_fixes",
     "kb_sprint",
     "kb_quicksave",
     "gp_sprint",
@@ -114,7 +122,7 @@ def write_input_recording(path: Path, total_frames: int, events: list[tuple[int,
     path.write_text(json.dumps(frames), encoding="utf-8")
 
 
-def write_synthetic_save(save_dir: Path, room_idx: int = 12) -> None:
+def write_synthetic_save(save_dir: Path, room_idx: int = 12, armor_id: int = 4) -> None:
     # Matches Undertale v1.08 scr_load.gml line order (549 lines total).
     lines: list[str] = [
         "Test",  # charname
@@ -131,7 +139,7 @@ def write_synthetic_save(save_dir: Path, room_idx: int = 12) -> None:
         "0",     # kills
     ]
     lines.extend(["0"] * 16)          # 8x (item, phone)
-    lines.extend(["3", "4"])          # weapon, armor
+    lines.extend(["3", str(armor_id)])  # weapon, armor
     lines.extend(["0"] * 512)         # flag[0..511]
     lines.append("12")                # plot (past early Ruins Toriel calls)
     lines.extend(["0"] * 3)           # menuchoice[0..2]
@@ -267,19 +275,19 @@ def test_settings_menu(bs_bin: Path, data_win: Path, label_prefix: str = "qol") 
         dump_json = tmp_path / "dump.json"
 
         # Skip intro, move Down (40) to Settings, press Z (90) to open room_settings,
-        # then navigate down and press Right (39) to modify QoL options.
+        # then navigate to PROMPTS (row 2) and DISPLAY (row 3) and press Right (39).
         events = []
-        for frame, key in [(20, 90), (60, 90), (100, 40), (120, 90), (160, 40), (180, 40), (200, 40), (220, 39), (240, 40), (260, 39)]:
+        for frame, key in [(20, 90), (60, 90), (100, 40), (120, 90), (160, 40), (180, 40), (200, 39), (220, 40), (240, 39)]:
             events.append((frame, [key], []))
             events.append((frame + 3, [], [key]))
-        write_input_recording(inputs_json, 300, events)
+        write_input_recording(inputs_json, 280, events)
 
         out, dump = run_butterscotch(
             bs_bin,
             data_win,
             save_dir=save_dir,
             inputs_json=inputs_json,
-            exit_frame=300,
+            exit_frame=280,
             dump_json=dump_json,
             label=label,
         )
@@ -295,11 +303,11 @@ def test_settings_menu(bs_bin: Path, data_win: Path, label_prefix: str = "qol") 
             assert cp.has_option("Mod", key), f"[{label}] config.ini [Mod] missing {key}"
 
         prompt_val = cp.get("Mod", "prompt_override").strip('"')
-        full_val = cp.get("Mod", "fullscreen").strip('"')
-        assert prompt_val != "0" or full_val != "0", (
-            f"[{label}] Expected stepped QoL option to change config.ini (prompt_override={prompt_val}, fullscreen={full_val})"
+        disp_val = cp.get("Mod", "display_mode").strip('"')
+        assert prompt_val != "0" or disp_val != "1", (
+            f"[{label}] Expected stepped QoL option to change config.ini (prompt_override={prompt_val}, display_mode={disp_val})"
         )
-        print(f"  PASS {label}: config.ini [Mod] prompt_override={prompt_val}, fullscreen={full_val}")
+        print(f"  PASS {label}: config.ini [Mod] prompt_override={prompt_val}, display_mode={disp_val}")
 
 
 def test_overworld_sprint_quicksave(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
@@ -310,7 +318,7 @@ def test_overworld_sprint_quicksave(bs_bin: Path, data_win: Path, label_prefix: 
             tmp_path = Path(tmp)
             save_dir = tmp_path / "save"
             save_dir.mkdir()
-            write_synthetic_save(save_dir, room_idx=12)
+            write_synthetic_save(save_dir, room_idx=12, armor_id=48)
             initial_save = (save_dir / "file0").read_bytes()
 
             inputs_json = tmp_path / "inputs.json"
@@ -350,6 +358,9 @@ def test_overworld_sprint_quicksave(bs_bin: Path, data_win: Path, label_prefix: 
 
     assert sprint_dump.get("room", {}).get("name") == "room_ruins7"
     gvars = sprint_dump.get("globalVariables", {})
+    assert float(gvars.get("mod_60fps_active", 0)) == 1.0, (
+        f"[{label}] Expected mod_60fps_active == 1 in active overworld, got {gvars.get('mod_60fps_active')}"
+    )
     assert float(gvars.get("mod_quicksave_toast_timer", 0)) > 0 or after_qs != before_qs, (
         f"[{label}] F5 quicksave did not trigger toast or update file0"
     )
@@ -362,10 +373,43 @@ def test_overworld_sprint_quicksave(bs_bin: Path, data_win: Path, label_prefix: 
         )
         dist_info = f", walk_x={walk_x:.1f} vs sprint_x={sprint_x:.1f}"
     except KeyError:
-        # Butterscotch frame JSON omits instance coordinates in some builds; still verify save/toast state.
         dist_info = ""
 
-    print(f"  PASS {label}: room=room_ruins7, quicksave_saved={after_qs != before_qs}{dist_info}")
+    print(f"  PASS {label}: room=room_ruins7, 60fps_active=1, quicksave_saved={after_qs != before_qs}{dist_info}")
+
+
+def test_widescreen_wide_room(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+    label = f"{label_prefix}/widescreen_wide_room"
+    with tempfile.TemporaryDirectory(prefix="ut_bs_wide_") as tmp:
+        tmp_path = Path(tmp)
+        save_dir = tmp_path / "save"
+        save_dir.mkdir()
+        write_synthetic_save(save_dir, room_idx=16, armor_id=64)
+        (save_dir / "config.ini").write_text('[Mod]\ndisplay_mode="2"\nfps_60="1"\nvisible_armor="1"\nbug_fixes="1"\n', encoding="utf-8")
+
+        inputs_json = tmp_path / "inputs.json"
+        dump_json = tmp_path / "dump.json"
+        events = []
+        for frame in (20, 60, 120):
+            events.append((frame, [90], []))
+            events.append((frame + 3, [], [90]))
+        write_input_recording(inputs_json, 220, events)
+
+        out, dump = run_butterscotch(
+            bs_bin,
+            data_win,
+            save_dir=save_dir,
+            inputs_json=inputs_json,
+            exit_frame=220,
+            dump_json=dump_json,
+            label=label,
+        )
+        assert "room_intromenu (room 3) -> room_ruins10 (room 16)" in out, f"[{label}] Did not Continue into room_ruins10"
+        gvars = dump.get("globalVariables", {})
+        assert float(gvars.get("mod_display_wide_active", 0)) == 1.0, (
+            f"[{label}] Expected mod_display_wide_active == 1 in room_ruins10, got {gvars.get('mod_display_wide_active')}"
+        )
+        print(f"  PASS {label}: room=room_ruins10, wide_active=1, 60fps_active={gvars.get('mod_60fps_active')}")
 
 
 def test_localized_build(bs_bin: Path, installer_bin: Path, loc_path: Path) -> None:
@@ -425,6 +469,7 @@ def main() -> None:
     test_cold_boot(bs_bin, args.data_win)
     test_settings_menu(bs_bin, args.data_win)
     test_overworld_sprint_quicksave(bs_bin, args.data_win)
+    test_widescreen_wide_room(bs_bin, args.data_win)
 
     if args.localization:
         test_localized_build(bs_bin, args.installer_bin, args.localization)

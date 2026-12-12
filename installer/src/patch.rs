@@ -526,15 +526,23 @@ pub fn uninstall_mod(
 pub fn update_gmloader_ini_autogamestart(content: &str) -> (String, bool) {
     let eol = if content.contains("\r\n") { "\r\n" } else { "\n" };
     let mut changed = false;
-    let mut found_key = false;
+    let mut found_auto = false;
+    let mut found_post = false;
     let mut lines: Vec<String> = Vec::new();
 
     for line in content.lines() {
         if let Some((key, val)) = line.split_once('=') {
             if key.trim().eq_ignore_ascii_case("AutoGameStart") {
-                found_key = true;
+                found_auto = true;
                 if !val.trim().eq_ignore_ascii_case("false") {
                     lines.push(format!("{}={}", key.trim(), "false"));
+                    changed = true;
+                    continue;
+                }
+            } else if key.trim().eq_ignore_ascii_case("CompilePostCSX") {
+                found_post = true;
+                if !val.trim().eq_ignore_ascii_case("true") {
+                    lines.push(format!("{}={}", key.trim(), "true"));
                     changed = true;
                     continue;
                 }
@@ -543,8 +551,12 @@ pub fn update_gmloader_ini_autogamestart(content: &str) -> (String, bool) {
         lines.push(line.to_string());
     }
 
-    if !found_key {
+    if !found_auto {
         lines.push("AutoGameStart=false".to_string());
+        changed = true;
+    }
+    if !found_post {
+        lines.push("CompilePostCSX=true".to_string());
         changed = true;
     }
 
@@ -772,6 +784,7 @@ mod tests {
         assert!(game_dir.join("mods/code/test.gml").is_file());
         let ini = fs::read_to_string(game_dir.join("GMLoader.ini")).unwrap();
         assert!(ini.contains("AutoGameStart=false\r\n"));
+        assert!(ini.contains("CompilePostCSX=true\r\n"));
         assert!(ini.contains("GameData=data.win"));
     }
 
