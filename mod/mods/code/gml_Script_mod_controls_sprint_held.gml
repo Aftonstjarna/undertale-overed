@@ -19,7 +19,12 @@ else if (global.mod_gp_slot >= 0)
 }
 else if (obj_time.j_ch > 0)
 {
-    if (joystick_check_button(obj_time.j_ch, global.button1))
+    var leg_sp = global.mod_leg_sprint;
+    if (leg_sp <= 0)
+    {
+        leg_sp = global.button1;
+    }
+    if (joystick_check_button(obj_time.j_ch, leg_sp))
     {
         return 1;
     }

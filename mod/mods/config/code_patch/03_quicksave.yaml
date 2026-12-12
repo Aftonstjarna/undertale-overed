@@ -299,6 +299,7 @@ gml_Object_obj_overworldcontroller_Draw_0:
               {
                   global.menuno = 12;
                   global.mod_map_cursor = 0;
+                  global.mod_map_scroll = 0;
                   global.mod_map_listening = 0;
                   global.mod_map_cooldown = 0;
                   snd_play(snd_select);

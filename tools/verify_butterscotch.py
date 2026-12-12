@@ -41,6 +41,10 @@ REQUIRED_QOL_GLOBALS = (
     "mod_bug_fixes",
     "mod_kb_sprint",
     "mod_kb_quicksave",
+    "mod_kb_up",
+    "mod_kb_down",
+    "mod_kb_left",
+    "mod_kb_right",
 )
 
 REQUIRED_CONFIG_MOD_KEYS = (
@@ -54,6 +58,10 @@ REQUIRED_CONFIG_MOD_KEYS = (
     "bug_fixes",
     "kb_sprint",
     "kb_quicksave",
+    "kb_up",
+    "kb_down",
+    "kb_left",
+    "kb_right",
     "gp_sprint",
     "gp_quicksave",
 )
@@ -574,6 +582,97 @@ def test_console_rooms(bs_bin: Path, data_win: Path, label_prefix: str = "qol") 
         print(f"  PASS {label_mew}: room=room_dogshrine_mewmew")
 
 
+def test_movement_key_remap(bs_bin: Path, data_win: Path, label_prefix: str = "qol") -> None:
+    label = f"{label_prefix}/movement_key_remap"
+    with tempfile.TemporaryDirectory(prefix="ut_bs_mvremap_") as tmp:
+        tmp_path = Path(tmp)
+        save_dir = tmp_path / "save"
+        save_dir.mkdir()
+        write_synthetic_save(save_dir, room_idx=12, armor_id=48)
+
+        inputs_json = tmp_path / "inputs_remap.json"
+        dump_json = tmp_path / "dump_remap.json"
+        events: list[tuple[int, list[int], list[int]]] = []
+        # Title -> Settings -> wait for seasonal intro -> CONTROLS (row 7) -> Z -> Down x7 to MOVE LEFT -> Z -> A (65)
+        seq = [
+            (20, 90),
+            (60, 90),
+            (100, 40),
+            (120, 90),
+            (200, 40),
+            (215, 40),
+            (230, 40),
+            (245, 40),
+            (260, 40),
+            (275, 40),
+            (290, 40),
+            (320, 90),
+            (340, 40),
+            (350, 40),
+            (360, 40),
+            (370, 40),
+            (380, 40),
+            (390, 40),
+            (400, 40),
+            (420, 90),
+            (435, 65),
+        ]
+        for frame, key in seq:
+            events.append((frame, [key], []))
+            events.append((frame + 3, [], [key]))
+        write_input_recording(inputs_json, 460, events)
+
+        _, dump1 = run_butterscotch(
+            bs_bin,
+            data_win,
+            save_dir=save_dir,
+            inputs_json=inputs_json,
+            exit_frame=460,
+            dump_json=dump_json,
+            label=f"{label}/remap",
+        )
+        cfg_path = save_dir / "config.ini"
+        assert cfg_path.is_file(), f"[{label}] config.ini missing after movement key remap"
+        cp = configparser.ConfigParser()
+        cp.read(cfg_path, encoding="utf-8")
+        kb_left_val = int(float(cp.get("Mod", "kb_left").strip('"')))
+        assert kb_left_val == 65, f"[{label}] Expected kb_left=65 after remapping to A, got {kb_left_val}"
+        gvars1 = dump1.get("globalVariables", {})
+        assert int(float(gvars1.get("mod_kb_left", -1))) == 65, f"[{label}] mod_kb_left global was not 65"
+
+        # Phase 2: Boot into room_ruins7 and hold A (65) to verify overworld movement Left
+        inputs_move = tmp_path / "inputs_move.json"
+        dump_move = tmp_path / "dump_move.json"
+        move_events = [
+            (20, [90], []),
+            (23, [], [90]),
+            (60, [90], []),
+            (63, [], [90]),
+            (120, [90], []),
+            (123, [], [90]),
+            (160, [65], []),
+            (185, [], [65]),
+        ]
+        write_input_recording(inputs_move, 210, move_events)
+        out2, dump2 = run_butterscotch(
+            bs_bin,
+            data_win,
+            save_dir=save_dir,
+            inputs_json=inputs_move,
+            exit_frame=210,
+            dump_json=dump_move,
+            label=f"{label}/move",
+        )
+        assert "room_intromenu (room 3) -> room_ruins7 (room 12)" in out2, (
+            f"[{label}] Did not Continue into room_ruins7"
+        )
+        moved_x = find_instance_x(dump2, "obj_mainchara")
+        assert moved_x < 200.0, (
+            f"[{label}] Expected holding remapped MOVE LEFT (A) to move Frisk left from x=210, got x={moved_x}"
+        )
+        print(f"  PASS {label}: kb_left=65 ('A'), moved_x={moved_x:.1f}")
+
+
 def test_localized_build(bs_bin: Path, installer_bin: Path, loc_path: Path) -> None:
     if not installer_bin.is_file():
         raise SystemExit(f"Installer binary not found at {installer_bin}")
@@ -635,6 +734,7 @@ def main() -> None:
     test_cold_boot(bs_bin, args.data_win)
     test_settings_menu(bs_bin, args.data_win)
     test_overworld_sprint_quicksave(bs_bin, args.data_win)
+    test_movement_key_remap(bs_bin, args.data_win)
     test_widescreen_wide_room(bs_bin, args.data_win)
     test_console_rooms(bs_bin, args.data_win)
 

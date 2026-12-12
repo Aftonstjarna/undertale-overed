@@ -161,6 +161,7 @@ gml_Object_obj_settingsmenu_Draw_0:
           mod_ctrl_open = 1;
           menu_engage = 0;
           global.mod_map_cursor = 0;
+          global.mod_map_scroll = 0;
           global.mod_map_listening = 0;
           global.mod_map_cooldown = 0;
           control_clear(0);

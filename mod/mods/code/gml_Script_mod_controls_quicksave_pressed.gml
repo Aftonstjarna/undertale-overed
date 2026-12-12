@@ -17,4 +17,11 @@ else if (global.mod_gp_slot >= 0)
         return 1;
     }
 }
+else if (obj_time.j_ch > 0 && global.mod_leg_quicksave > 0)
+{
+    if (global.mod_leg_qs_cur && !global.mod_leg_qs_prev)
+    {
+        return 1;
+    }
+}
 return 0;

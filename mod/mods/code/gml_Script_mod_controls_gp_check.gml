@@ -11,7 +11,7 @@ if (gamepad_button_check(slot, btn))
 }
 if (btn == gp_shoulderlb || btn == gp_shoulderrb)
 {
-    if (gamepad_button_value(slot, btn) > 0.35)
+    if (slot < 4 && gamepad_button_value(slot, btn) > 0.35)
     {
         return 1;
     }

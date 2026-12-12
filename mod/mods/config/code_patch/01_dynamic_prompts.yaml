@@ -89,6 +89,22 @@ gml_Object_obj_time_Step_1:
               {
                   var j_xpos = gamepad_axis_value(gp_idx, gp_axislh);
                   var j_ypos = gamepad_axis_value(gp_idx, gp_axislv);
+  - type: findreplacetrim
+    find: |-
+      up = 0;
+      down = 0;
+      left = 0;
+      right = 0;
+
+      if (keyboard_check(vk_up))
+    code: |-
+      mod_controls_move_update();
+      up = 0;
+      down = 0;
+      left = 0;
+      right = 0;
+
+      if (keyboard_check(vk_up))
 
 gml_Script_control_update:
   - type: findreplacetrim
@@ -117,7 +133,7 @@ gml_Script_control_update:
           new_state = new_state || joystick_check_button(obj_time.j_ch, global.button2);
     code: |-
       var new_state = (global.mod_kb_b0 > 0 && keyboard_check(global.mod_kb_b0));
-      if (global.mod_kb_b0 == ord("Z") && vk_enter != global.mod_kb_b1 && vk_enter != global.mod_kb_b2 && vk_enter != global.mod_kb_sprint && vk_enter != global.mod_kb_quicksave)
+      if (global.mod_kb_b0 == ord("Z") && vk_enter != global.mod_kb_b1 && vk_enter != global.mod_kb_b2 && vk_enter != global.mod_kb_sprint && vk_enter != global.mod_kb_quicksave && vk_enter != global.mod_kb_up && vk_enter != global.mod_kb_down && vk_enter != global.mod_kb_left && vk_enter != global.mod_kb_right)
           new_state = new_state || keyboard_check(vk_enter);
       if (global.osflavor >= 4)
           new_state = new_state || mod_controls_gp_check(0, global.button0);
@@ -128,7 +144,7 @@ gml_Script_control_update:
       global.control_new_state[0] = new_state;
 
       new_state = (global.mod_kb_b1 > 0 && keyboard_check(global.mod_kb_b1));
-      if (global.mod_kb_b1 == ord("X") && vk_shift != global.mod_kb_b0 && vk_shift != global.mod_kb_b2 && vk_shift != global.mod_kb_sprint && vk_shift != global.mod_kb_quicksave)
+      if (global.mod_kb_b1 == ord("X") && vk_shift != global.mod_kb_b0 && vk_shift != global.mod_kb_b2 && vk_shift != global.mod_kb_sprint && vk_shift != global.mod_kb_quicksave && vk_shift != global.mod_kb_up && vk_shift != global.mod_kb_down && vk_shift != global.mod_kb_left && vk_shift != global.mod_kb_right)
           new_state = new_state || keyboard_check(vk_shift);
       if (global.osflavor >= 4)
           new_state = new_state || mod_controls_gp_check(0, global.button1);
@@ -139,7 +155,7 @@ gml_Script_control_update:
       global.control_new_state[1] = new_state;
 
       new_state = (global.mod_kb_b2 > 0 && keyboard_check(global.mod_kb_b2));
-      if (global.mod_kb_b2 == ord("C") && vk_control != global.mod_kb_b0 && vk_control != global.mod_kb_b1 && vk_control != global.mod_kb_sprint && vk_control != global.mod_kb_quicksave)
+      if (global.mod_kb_b2 == ord("C") && vk_control != global.mod_kb_b0 && vk_control != global.mod_kb_b1 && vk_control != global.mod_kb_sprint && vk_control != global.mod_kb_quicksave && vk_control != global.mod_kb_up && vk_control != global.mod_kb_down && vk_control != global.mod_kb_left && vk_control != global.mod_kb_right)
           new_state = new_state || keyboard_check(vk_control);
       if (global.osflavor >= 4)
           new_state = new_state || mod_controls_gp_check(0, global.button2);

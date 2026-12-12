@@ -274,6 +274,7 @@ def verify_patched_data() -> None:
         "mod_controls_sprint_held",
         "mod_controls_quicksave_pressed",
         "mod_controls_reset_defaults",
+        "mod_controls_move_update",
         "mod_controls_draw_menu",
         "mod_display_mode_name",
         "mod_border_name",
@@ -302,7 +303,7 @@ def verify_patched_data() -> None:
     ]
     expected_code_checks = {
         "gml_Object_obj_time_Create_0": ["mod_prompts_init", "application_surface_enable"],
-        "gml_Object_obj_time_Step_1": ["mod_prompts_update", "mod_display_update", "mod_60fps_begin_step", "mod_controls_quicksave_pressed", "mod_quicksave_can_save", "mod_set_fullscreen", "mod_fullscreen", "mod_bug_fixes"],
+        "gml_Object_obj_time_Step_1": ["mod_prompts_update", "mod_display_update", "mod_60fps_begin_step", "mod_controls_quicksave_pressed", "mod_quicksave_can_save", "mod_set_fullscreen", "mod_fullscreen", "mod_bug_fixes", "mod_controls_move_update", "mod_mv_u"],
         "gml_Object_obj_time_Draw_64": ["mod_achievements_draw_toast", "mod_draw_window_title"],
         "gml_Object_obj_time_Draw_76": ["mod_60fps_pre_draw", "display_set_gui_size"],
         "gml_Object_obj_time_Draw_77": ["mod_draw_screen_border", "mod_display_wide_active"],
@@ -320,6 +321,8 @@ def verify_patched_data() -> None:
         "gml_Object_obj_mainchara_Step_2": ["mod_display_wide_active", "clamp"],
         "gml_Object_obj_mainchara_Draw_0": ["spr_friskrunr", "room_water_waterfall3", "inwater", "mod_draw_armor"],
         "gml_Object_obj_heart_Step_0": ["mod_60fps_sub", "mod_bug_fixes", "obj_uborder.y"],
+        "gml_Object_obj_heart_sansbattle_Step_0": ["mod_bug_fixes", "mod_mv_u"],
+        "gml_Script_mod_controls_draw_menu": ["MOVE UP", "mod_map_gp_prev"],
         "gml_Object_obj_dogshrine_Create_0": ["dogshrine"],
         "gml_Object_obj_kitchenchecker_Create_0": ["obj_doorXmusicfade"],
         "gml_Object_obj_kitchenchecker_Alarm_2": ["obj_doorXmusicfade"],

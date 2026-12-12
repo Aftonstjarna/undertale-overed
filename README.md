@@ -70,9 +70,9 @@ A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** t
 - Fixes several vanilla v1.08 issues (vertical top-border clamping typo on `obj_uborder.y`, Windows gamepad Blue Soul jump release and directional polling conflicts, stuck held direction keys on focus loss, and right-walk first-frame animation delay).
 - Toggleable anytime under **OVERED → BUG FIXES**.
 
-### Press-to-Map Controls Menu
-- Open **CONTROLS** from Title Screen Settings or the Overworld `CFG` menu to remap **Confirm**, **Cancel**, **Menu**, **Sprint**, and **Quicksave** for both keyboard and controller.
-- Select any row and press Confirm, then press the desired key or controller button (or press `Esc` to cancel); **RESET DEFAULTS** restores the default bindings and saves them to `config.ini`.
+### Press-to-Map Controls Menu (Updated, Pending Human Testing)
+- Open **CONTROLS** from Title Screen Settings or the Overworld `CFG` menu to remap **Confirm**, **Cancel**, **Menu**, **Sprint**, **Quicksave**, and **Move Up / Down / Left / Right** (keyboard movement) via a scrollable list.
+- Select any row and press Confirm, then press the desired key or controller button (modern XInput/DirectInput slots or legacy WinMM joystick buttons, or press `Esc` to cancel); **RESET DEFAULTS** restores the default bindings and saves them to `config.ini`.
 
 ### Fullscreen Toggle & Startup Persistence
 - Toggle **OVERED → FULLSCREEN** (`< ON >` / `< OFF >`) from Title Screen Settings or the Overworld `CFG` menu, or press `F4` anytime.
@@ -88,6 +88,7 @@ A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** t
 
 | Action | Keyboard (Default) | Controller (Default) |
 | --- | --- | --- |
+| Move (Up / Down / Left / Right) | `Arrow Keys` (mappable) | Left Stick / D-Pad |
 | Confirm | `Z` / `Enter` | South (`A` / `Cross` / `B` on Switch) |
 | Cancel | `X` | East (`B` / `Circle` / `A` on Switch) |
 | Overworld Menu | `C` / `Ctrl` | North (`Y` / `Triangle` / `X` on Switch) |

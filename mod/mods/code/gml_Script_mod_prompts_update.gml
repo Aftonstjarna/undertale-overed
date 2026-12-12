@@ -12,12 +12,16 @@ var kb_active = (global.mod_kb_b0 > 0 && keyboard_check_pressed(global.mod_kb_b0
     || (global.mod_kb_b2 > 0 && keyboard_check_pressed(global.mod_kb_b2))
     || (global.mod_kb_sprint > 0 && keyboard_check_pressed(global.mod_kb_sprint))
     || (global.mod_kb_quicksave > 0 && keyboard_check_pressed(global.mod_kb_quicksave))
+    || (global.mod_kb_up > 0 && keyboard_check_pressed(global.mod_kb_up) && !obj_time.j_fu)
+    || (global.mod_kb_down > 0 && keyboard_check_pressed(global.mod_kb_down) && !obj_time.j_fd)
+    || (global.mod_kb_left > 0 && keyboard_check_pressed(global.mod_kb_left) && !obj_time.j_fl)
+    || (global.mod_kb_right > 0 && keyboard_check_pressed(global.mod_kb_right) && !obj_time.j_fr)
     || keyboard_check_pressed(vk_enter)
     || keyboard_check_pressed(vk_escape)
-    || (keyboard_check_pressed(vk_up) && !obj_time.j_fu)
-    || (keyboard_check_pressed(vk_down) && !obj_time.j_fd)
-    || (keyboard_check_pressed(vk_left) && !obj_time.j_fl)
-    || (keyboard_check_pressed(vk_right) && !obj_time.j_fr);
+    || (keyboard_check_pressed(vk_up) && !obj_time.j_fu && !global.mod_mv_u)
+    || (keyboard_check_pressed(vk_down) && !obj_time.j_fd && !global.mod_mv_d)
+    || (keyboard_check_pressed(vk_left) && !obj_time.j_fl && !global.mod_mv_l)
+    || (keyboard_check_pressed(vk_right) && !obj_time.j_fr && !global.mod_mv_r);
 
 if (kb_active)
 {
@@ -42,10 +46,10 @@ for (var i = 0; i < gp_max; i += 1)
             || gamepad_button_check(i, gp_padd)
             || gamepad_button_check(i, gp_padl)
             || gamepad_button_check(i, gp_padr)
-            || gamepad_button_value(i, gp_shoulderlb) > 0.35
-            || gamepad_button_value(i, gp_shoulderrb) > 0.35
-            || abs(gamepad_axis_value(i, gp_axislh)) > 0.35
-            || abs(gamepad_axis_value(i, gp_axislv)) > 0.35;
+            || (i < 4 && gamepad_button_value(i, gp_shoulderlb) > 0.35)
+            || (i < 4 && gamepad_button_value(i, gp_shoulderrb) > 0.35)
+            || abs(gamepad_axis_value(i, gp_axislh)) > 0.45
+            || abs(gamepad_axis_value(i, gp_axislv)) > 0.45;
         if (has_input)
         {
             active_slot = i;
@@ -69,16 +73,43 @@ if (cur_slot < 0 && global.osflavor >= 4)
 {
     cur_slot = 0;
 }
+var gp_btns;
+gp_btns[0] = gp_face1;
+gp_btns[1] = gp_face2;
+gp_btns[2] = gp_face3;
+gp_btns[3] = gp_face4;
+gp_btns[4] = gp_shoulderl;
+gp_btns[5] = gp_shoulderlb;
+gp_btns[6] = gp_shoulderr;
+gp_btns[7] = gp_shoulderrb;
+gp_btns[8] = gp_stickl;
+gp_btns[9] = gp_stickr;
+gp_btns[10] = gp_select;
+gp_btns[11] = gp_start;
+
 if (cur_slot >= 0)
 {
-    global.mod_gp_lt_cur = (gamepad_button_value(cur_slot, gp_shoulderlb) > 0.35);
-    global.mod_gp_rt_cur = (gamepad_button_value(cur_slot, gp_shoulderrb) > 0.35);
+    global.mod_gp_lt_cur = (cur_slot < 4 && gamepad_button_value(cur_slot, gp_shoulderlb) > 0.35);
+    global.mod_gp_rt_cur = (cur_slot < 4 && gamepad_button_value(cur_slot, gp_shoulderrb) > 0.35);
+    for (var gbi = 0; gbi < 12; gbi += 1)
+    {
+        global.mod_gp_btn_prev[gbi] = global.mod_gp_btn_cur[gbi];
+        global.mod_gp_btn_cur[gbi] = mod_controls_gp_check(cur_slot, gp_btns[gbi]);
+    }
 }
 else
 {
     global.mod_gp_lt_cur = 0;
     global.mod_gp_rt_cur = 0;
+    for (var gbi2 = 0; gbi2 < 12; gbi2 += 1)
+    {
+        global.mod_gp_btn_prev[gbi2] = global.mod_gp_btn_cur[gbi2];
+        global.mod_gp_btn_cur[gbi2] = 0;
+    }
 }
+
+global.mod_leg_qs_prev = global.mod_leg_qs_cur;
+global.mod_leg_qs_cur = (obj_time.j_ch > 0 && global.mod_leg_quicksave > 0 && joystick_check_button(obj_time.j_ch, global.mod_leg_quicksave));
 
 if (global.mod_gp_slot >= 0)
 {
