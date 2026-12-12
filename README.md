@@ -75,7 +75,7 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 
 The native Rust installer (`dist/undertale-qol-installer`) supports both a desktop GUI window and headless CLI commands, with two install methods:
 
-- **Direct Patch (Recommended):** Applies the built-in `bsdiff` patch directly to `data.win` v1.08, verifies SHA-256 checksums, creates a verified `data.win.vanilla.bak` backup, and lets you uninstall cleanly back to vanilla. No Wine, Proton wrapper, or `GMLoader.exe` is required during installation on Linux, Steam Deck, or macOS. Optionally choose an existing Undertale v1.08 localization `data.win` (via GUI **Choose...** or CLI `--localization <FILE>`) to merge translated dialogue, accented fonts, and localized sprites/textures directly with the QoL mod.
+- **Direct Patch (Recommended):** Applies the built-in `bsdiff` patch directly to `data.win` v1.08, verifies SHA-256 checksums, creates a verified `data.win.vanilla.bak` backup, and lets you uninstall cleanly back to vanilla. No Wine, Proton wrapper, or `GMLoader.exe` is required during installation on Linux, Steam Deck, or macOS. Optionally choose an existing Undertale v1.08 localization `data.win` (via GUI **Choose...** or CLI `--localization <FILE>`, supporting both standard IFF and older WinPack/TranslaTale localization builds) to merge translated dialogue, accented fonts, and localized sprites/textures directly with the QoL mod.
 - **GMLoader Overlay:** Extracts the `mods/` archive into your Undertale folder for stacking with other GMLoader mods (and updates `AutoGameStart=false` in `GMLoader.ini` by default on Linux and macOS).
 
 ### GUI Usage
@@ -144,6 +144,9 @@ python3 tools/generate_assets.py
 # Build mod data.win, verify decompilation, package zip, generate bsdiff patch,
 # and compile the self-contained Rust installer into dist/undertale-qol-installer
 python3 tools/build_and_verify.py --build-installer
+
+# Optionally run headless Butterscotch runtime checks against QoL and localized builds
+python3 tools/verify_butterscotch.py --localization /path/to/localization/data.win
 ```
 
 Or build the Rust installer crate by itself:
@@ -166,4 +169,5 @@ When `dist/undertale-qol-v1.08.bsdiff`, `dist/patch-manifest.json`, and `dist/un
 - **Al. Lopez (`AL2009man`)** — [Gamepad Prompt Asset Pack](https://github.com/AL2009man/Gamepad-Prompt-Asset-Pack) (MIT License) for positional/controller prompt references.
 - **Senjay-id** — [GMLoader](https://github.com/Senjay-id/GMLoader).
 - **UndertaleModTool Team** — [UndertaleModLib & Underanalyzer](https://github.com/UnderminersTeam/UndertaleModTool).
+- **MrPowerGamerBR & Butterscotch Contributors** — [Butterscotch Runner](https://github.com/ButterscotchRunner/Butterscotch) for headless GameMaker runtime verification and WinPack/TranslaTale `TPAG` compatibility reference.
 - **Stefie Justprince (`eifetx`) & Jason Kottke** — [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) and [Silkscreen](https://github.com/googlefonts/silkscreen) (SIL Open Font License 1.1) embedded in the Rust installer UI.
