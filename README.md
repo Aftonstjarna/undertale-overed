@@ -38,19 +38,24 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds four quality-of-life
 - Guards against saving during battles or in rooms excluded by Undertale's Dogcheck (`room_tundra_sansroom`, `room_dogshrine`, ending rooms, etc.) to avoid softlocks.
 
 ### Sprint
-- Hold **X**, **Shift**, or your controller's **Cancel** button while moving in the overworld to smoothly accelerate into a sprint using Frisk's custom 4-way running animation.
+- Hold **Shift** (or your mapped Sprint key / controller button, defaulting to East / **B** / **Circle** on controller) while moving in the overworld to smoothly accelerate into a sprint using Frisk's custom 4-way running animation.
 - Collides safely against walls, preserves Waterfall dark silhouettes and puddle ripples/splashes, keeps the Waterfall umbrella animations intact, and can be toggled `ON` / `OFF` anytime from Settings or the in-game `CFG` menu.
+
+### Press-to-Map Controls Menu
+- Open **CONTROLS** from Title Screen Settings or the Overworld `CFG` menu to remap **Confirm**, **Cancel**, **Menu**, **Sprint**, and **Quicksave** for both keyboard and controller.
+- Select any row and press Confirm, then press the desired key or controller button (or press `Esc` to cancel); **RESET DEFAULTS** restores the default bindings and saves them to `config.ini`.
 
 ---
 
 ## Controls
 
-| Action | Keyboard | Controller (Default) |
+| Action | Keyboard (Default) | Controller (Default) |
 | --- | --- | --- |
 | Confirm | `Z` / `Enter` | South (`A` / `Cross` / `B` on Switch) |
-| Cancel / Hold to Sprint | `X` / `Shift` | East (`B` / `Circle` / `A` on Switch) |
+| Cancel | `X` | East (`B` / `Circle` / `A` on Switch) |
 | Overworld Menu | `C` / `Ctrl` | North (`Y` / `Triangle` / `X` on Switch) |
-| Instant Quicksave | `F5` | — (use `SAVE` in Overworld Menu) |
+| Hold to Sprint | `Shift` (mappable) | East (mappable independently) |
+| Instant Quicksave | `F5` (mappable) | Optional (mappable, or use `SAVE` in Overworld Menu) |
 
 ---
 
