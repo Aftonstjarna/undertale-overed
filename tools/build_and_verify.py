@@ -394,7 +394,7 @@ def verify_patched_data() -> None:
         "foreach (var oname in new[] { \"obj_hearthalf\", \"obj_mewmew_body\", \"obj_halfbullet_gen\", \"obj_mewmew_boss\", \"obj_dogshrine2\", \"obj_halfbullet\", \"obj_dogshrine_door\", \"obj_mewmew_npc\", \"obj_dogmarker\", \"obj_dogdozer\", \"obj_dogshrine3\", \"obj_inuslot\", \"obj_ds3_box\", \"obj_ds3_numberpicker\", \"obj_ds3_donationlist\", \"obj_mod_shrine_picker\" }) {",
         "    if (Data.GameObjects.ByName(oname) == null) errors.Add(\"Missing GameObject: \" + oname);",
         "}",
-        "foreach (var sname in new[] { \"mus_dogshrine_xbox\", \"mus_mewmew\", \"mus_sfx_dogseal\", \"snd_slot_bigiwn\", \"snd_slot_get\", \"snd_slot_set\", \"snd_slot_start\", \"snd_slot_win\" }) {",
+        "foreach (var sname in new[] { \"mus_dogshrine_xbox\", \"mus_dogshrine_xbox_ext\", \"mus_mewmew\", \"mus_mewmew_ext\", \"mus_sfx_dogseal\", \"snd_slot_bigiwn\", \"snd_slot_get\", \"snd_slot_set\", \"snd_slot_start\", \"snd_slot_win\" }) {",
         "    if (Data.Sounds.ByName(sname) == null) errors.Add(\"Missing Sound: \" + sname);",
         "}",
         "if (Data.Backgrounds.ByName(\"bg_shrinemockup\")?.Texture == null) errors.Add(\"Missing bg_shrinemockup background texture\");",

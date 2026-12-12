@@ -90,6 +90,28 @@ UndertaleSound EnsureAliasSound(string name, string templateName)
     return snd;
 }
 
+UndertaleSound EnsureExternalOgg(string name, string fileField)
+{
+    var existing = Data.Sounds.ByName(name);
+    if (existing != null) return existing;
+    var snd = new UndertaleSound
+    {
+        Name = Data.Strings.MakeString(name),
+        Flags = UndertaleSound.AudioEntryFlags.Regular,
+        Type = Data.Strings.MakeString(".ogg"),
+        File = Data.Strings.MakeString(fileField),
+        Effects = 0,
+        Volume = 1.0f,
+        Pitch = 1.0f,
+        AudioGroup = defaultGroup,
+        AudioFile = null,
+        AudioID = -1,
+        GroupID = 0
+    };
+    Data.Sounds.Add(snd);
+    return snd;
+}
+
 if (Directory.Exists(audioDir))
 {
     foreach (string wavName in new[] { "snd_slot_bigiwn", "snd_slot_get", "snd_slot_set", "snd_slot_start", "snd_slot_win" })
@@ -130,6 +152,9 @@ else
     EnsureAliasSound("mus_mewmew", "mus_dummybattle");
     EnsureAliasSound("mus_sfx_dogseal", "snd_noise");
 }
+
+EnsureExternalOgg("mus_mewmew_ext", "mus_mewmew.ogg");
+EnsureExternalOgg("mus_dogshrine_xbox_ext", "mus_dogshrine_xbox.ogg");
 
 UndertaleGameObject EnsureObject(string name, string parentName, bool solid, bool visible, bool persistent, int depth)
 {

@@ -63,7 +63,10 @@ if (con == 21)
         con = 22;
         alarm[4] = 10;
         inuslot = instance_create(ox[3], oy[3], obj_inuslot);
-        global.currentsong = mus_dogshrine_xbox;
+        if (file_exists("mus_dogshrine_xbox.ogg") || file_exists(working_directory + "mus_dogshrine_xbox.ogg"))
+            global.currentsong = mus_dogshrine_xbox_ext;
+        else
+            global.currentsong = mus_dogshrine_xbox;
         if (global.flag[7] == 1) global.currentsong = mus_reunited;
         caster_loop(global.currentsong, 1, 1);
         with (oo[3]) instance_destroy();

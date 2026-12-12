@@ -47,7 +47,10 @@ if (global.flag[297] >= 1)
     slot = instance_create(142, 10, obj_inuslot);
     if (caster_is_playing(global.currentsong) != 1 && global.flag[7] == 0)
     {
-        global.currentsong = mus_dogshrine_xbox;
+        if (file_exists("mus_dogshrine_xbox.ogg") || file_exists(working_directory + "mus_dogshrine_xbox.ogg"))
+            global.currentsong = mus_dogshrine_xbox_ext;
+        else
+            global.currentsong = mus_dogshrine_xbox;
         caster_loop(global.currentsong, 1, 1);
     }
 }
