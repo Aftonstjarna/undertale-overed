@@ -155,20 +155,21 @@ def write_sprite_yaml(
         bbox_type = 2
         bl, bt, br, bb = bbox
     content = (
-        f"frames: {frames}\n"
-        "x: 0\n"
-        "y: 0\n"
-        "speed_type: 0\n"
-        "frame_speed: 15\n"
-        f"bounding_box_type: {bbox_type}\n"
-        f"bbox_left: {bl}\n"
-        f"bbox_right: {br}\n"
-        f"bbox_bottom: {bb}\n"
-        f"bbox_top: {bt}\n"
-        "sepmasks: 0\n"
-        "transparent: false\n"
-        "smooth: false\n"
-        "preload: false\n"
+        f"{name}:\n"
+        f"  frames: {frames}\n"
+        "  x: 0\n"
+        "  y: 0\n"
+        "  speed_type: 0\n"
+        "  frame_speed: 15\n"
+        f"  bounding_box_type: {bbox_type}\n"
+        f"  bbox_left: {bl}\n"
+        f"  bbox_right: {br}\n"
+        f"  bbox_bottom: {bb}\n"
+        f"  bbox_top: {bt}\n"
+        "  sepmasks: 0\n"
+        "  transparent: false\n"
+        "  smooth: false\n"
+        "  preload: false\n"
     )
     (PROPS_DIR / f"{name}.yaml").write_text(content, encoding="utf-8")
 

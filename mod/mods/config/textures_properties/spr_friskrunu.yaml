@@ -1,14 +1,15 @@
-frames: 4
-x: 0
-y: 0
-speed_type: 0
-frame_speed: 15
-bounding_box_type: 2
-bbox_left: 0
-bbox_right: 19
-bbox_bottom: 29
-bbox_top: 19
-sepmasks: 0
-transparent: false
-smooth: false
-preload: false
+spr_friskrunu:
+  frames: 4
+  x: 0
+  y: 0
+  speed_type: 0
+  frame_speed: 15
+  bounding_box_type: 2
+  bbox_left: 0
+  bbox_right: 19
+  bbox_bottom: 29
+  bbox_top: 19
+  sepmasks: 0
+  transparent: false
+  smooth: false
+  preload: false

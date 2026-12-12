@@ -16,6 +16,8 @@ gml_Object_obj_kitchenchecker_Create_0:
     find: |-
       if (global.osflavor == 4)
           dogdoor = instance_create(212, 57, obj_doorXmusicfade);
+      else
+          dogdoor = -4;
     code: |-
       dogdoor = instance_create(212, 57, obj_doorXmusicfade);
 
