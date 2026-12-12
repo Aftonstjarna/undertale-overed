@@ -19,6 +19,18 @@ A GMLoader mod and cross-platform installer for **Undertale (PC Steam v1.08)** t
 
 ---
 
+## Screenshots
+
+| Settings Menu & 16:9 Dynamic Border | Overed Options |
+| --- | --- |
+| ![Settings menu with dynamic Ruins border and prompt preview](images/settings.jpg) | ![Overed Options menu](images/overed-options.jpg) |
+
+| Press-to-Map Controls | Trophies Viewer |
+| --- | --- |
+| ![Scrollable Press-to-Map Controls menu](images/controls.jpg) | ![In-game Trophies viewer](images/trophies.jpg) |
+
+---
+
 ## Features
 
 ### Dynamic Controller Prompts & Stepper Override
