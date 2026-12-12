@@ -9,8 +9,12 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 5. **Press-to-Map Controls Menu**
 6. **In-Game Fullscreen Toggle with Startup Persistence**
 7. **Window Title Overlay (`TITLE HUD`)**
+8. **16:9 Display Modes & Console Borders (`4:3`, `16:9 BORDERS`, `16:9 WIDE`)**
+9. **Visible Armor in the Overworld**
+10. **60 FPS Render Interpolation**
+11. **Optional Vanilla Bug Fixes**
 
-> **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, generated sprites/scripts/patched bytecode passed automated decompilation checks, and the Rust installer CLI passed isolated end-to-end patch, restore, and GMLoader overlay verification). Desktop GUI rendering and interactive in-game gameplay testing are pending human verification.
+> **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, generated sprites/scripts/patched bytecode passed automated decompilation checks, headless Butterscotch tests passed standalone and localized QoL flows, and the Rust installer CLI passed isolated end-to-end patch, restore, and GMLoader overlay verification). Desktop GUI rendering and interactive in-game gameplay testing are pending human verification.
 
 ---
 
@@ -42,19 +46,35 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 
 ### Sprint
 - Hold **Shift** (or your mapped Sprint key / controller button, defaulting to East / **B** / **Circle** on controller) while moving in the overworld to smoothly accelerate into a sprint using Frisk's custom 4-way running animation.
-- Collides safely against walls, preserves Waterfall dark silhouettes and puddle ripples/splashes, keeps the Waterfall umbrella animations intact, and can be toggled `ON` / `OFF` anytime from Settings or the in-game `CFG` menu.
+- Collides safely against walls, preserves Waterfall dark silhouettes and puddle ripples/splashes, keeps the Waterfall umbrella animations intact, and can be toggled `ON` / `OFF` anytime from **QOL OPTIONS** in Title Screen Settings or Overworld `CFG`.
+
+### Display Modes & Console Borders
+- Choose between **4:3** (`640x480`), **16:9 BORDERS** (`960x540` with console-style framing), and **16:9 WIDE** (room-clamped widescreen camera on wide overworld maps, automatically falling back to borders on narrow rooms and battles) via **DISPLAY** in Settings or Overworld `CFG`.
+- Select a **BORDER** (`NONE`, `SIMPLE`, `SEPIA`, `DYNAMIC` area-switching with crossfade, `RUINS`, `SNOWDIN`, `WATERFALL`, `HOTLAND`, `CASTLE`, `TRUE LAB`, `RAD`) in Settings or Overworld `CFG`. Both settings persist to `config.ini`.
+
+### Visible Armor in the Overworld
+- Draws directional overworld overlays on Frisk for **Faded Ribbon**, **Manly Bandanna**, **Old Tutu**, **Cloudy Glasses**, **Stained Apron**, **Cowboy Hat**, **Heart Locket**, **The Locket**, and **Temmie Armor**, synchronized across walking, sprinting, Waterfall silhouettes, and water reflections.
+- Toggleable anytime under **QOL OPTIONS → VISIBLE ARMOR**.
+
+### 60 FPS Render Interpolation
+- Smooths overworld exploration and battle soul movement at 60 FPS while keeping authentic 30 Hz gameplay, cutscene, and boss attack timings.
+- Toggleable anytime under **QOL OPTIONS → 60 FPS**.
+
+### Optional Vanilla Bug Fixes
+- Fixes several vanilla v1.08 issues (vertical top-border clamping typo on `obj_uborder.y`, Windows gamepad Blue Soul jump release and directional polling conflicts, stuck held direction keys on focus loss, and right-walk first-frame animation delay).
+- Toggleable anytime under **QOL OPTIONS → BUG FIXES**.
 
 ### Press-to-Map Controls Menu
 - Open **CONTROLS** from Title Screen Settings or the Overworld `CFG` menu to remap **Confirm**, **Cancel**, **Menu**, **Sprint**, and **Quicksave** for both keyboard and controller.
 - Select any row and press Confirm, then press the desired key or controller button (or press `Esc` to cancel); **RESET DEFAULTS** restores the default bindings and saves them to `config.ini`.
 
 ### Fullscreen Toggle & Startup Persistence
-- Toggle **FULLSCREEN** (`< ON >` / `< OFF >`) from Title Screen Settings or the Overworld `CFG` menu, or press `F4` anytime.
+- Toggle **QOL OPTIONS → FULLSCREEN** (`< ON >` / `< OFF >`) from Title Screen Settings or the Overworld `CFG` menu, or press `F4` anytime.
 - The current fullscreen state is saved to `config.ini` (`fullscreen` under `[Mod]`) and restored automatically when you launch the game again.
 
 ### Window Title Overlay (`TITLE HUD`)
 - Displays Undertale's live window caption (such as `UNDERTALE`, `UNDERTALE the Musical`, `Floweytale`, and event-specific title changes) in the top-left corner so caption gags remain visible in fullscreen and Gamescope / Steam Deck Gaming Mode.
-- Hides automatically when the window caption is blank or while holding `Esc` to quit, and can be toggled `ON` / `OFF` anytime via **TITLE HUD** in Title Screen Settings or Overworld `CFG` (saved to `title_overlay` in `config.ini`).
+- Hides automatically when the window caption is blank or while holding `Esc` to quit, and can be toggled `ON` / `OFF` anytime via **QOL OPTIONS → TITLE HUD** (saved to `title_overlay` in `config.ini`).
 
 ---
 
@@ -115,13 +135,13 @@ Launch `undertale-qol-installer` (double-click on desktop or run it from a termi
 ## Manual Installation (GMLoader)
 
 1. Install **GMLoader** (`v1.0.8` or compatible) into your Undertale PC Steam v1.08 game folder.
-2. Copy the `mods/` folder from `mod/mods` (or extract `dist/undertale-qol-gmloader.zip`) into your Undertale folder, merging with GMLoader's `mods/` directory.
+2. Copy the `mods/` folder from `mod/mods` (or extract `dist/undertale-qol-gmloader.zip`) into your Undertale folder, merging with GMLoader's `mods/` directory, and ensure `CompilePostCSX=true` is enabled in `GMLoader.ini`.
 3. Run `GMLoader.exe` once to patch `data.win` (GMLoader keeps your original file backed up as `backup.win`), then launch Undertale normally.
 
 ### Linux / Steam Deck (Proton)
 
 1. **Force Proton in Steam:** Open **Undertale → Properties → Compatibility** and enable **Force the use of a specific Steam Play compatibility tool** (e.g., Proton 10.0 or Proton Experimental). GMLoader patches the Windows `data.win` (v1.08); Undertale's older native Linux `assets/game.unx` depot is incompatible.
-2. **Patch from a terminal:** Extract GMLoader and `mods/` (from `mod/mods` or `dist/undertale-qol-gmloader.zip`) into `~/.local/share/Steam/steamapps/common/Undertale/`, set `AutoGameStart=false` in `GMLoader.ini` so GMLoader skips launching `UNDERTALE.exe` outside Steam, and run `GMLoader.exe` once in an interactive terminal (it requires a real terminal for console input/title calls):
+2. **Patch from a terminal:** Extract GMLoader and `mods/` (from `mod/mods` or `dist/undertale-qol-gmloader.zip`) into `~/.local/share/Steam/steamapps/common/Undertale/`, set `AutoGameStart=false` and `CompilePostCSX=true` in `GMLoader.ini` so GMLoader skips launching `UNDERTALE.exe` outside Steam, and run `GMLoader.exe` once in an interactive terminal (it requires a real terminal for console input/title calls):
    ```bash
    cd ~/.local/share/Steam/steamapps/common/Undertale
    WINEPREFIX="$HOME/.local/share/Steam/steamapps/compatdata/391540/pfx" \
