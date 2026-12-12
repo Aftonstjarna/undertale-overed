@@ -346,6 +346,42 @@ def verify_patched_data() -> None:
         raise SystemExit("Verification failed!")
 
 
+DEFAULT_BUTTERSCOTCH_SRC = Path(
+    os.environ.get("BUTTERSCOTCH_SRC", "/home/afton/.dev/undertale/Butterscotch")
+)
+DEFAULT_PTBR_DATA_WIN = Path("/home/afton/.dev/undertale/ut-ptbr/data.win")
+
+
+def verify_headless_runtime(
+    butterscotch_src: Path,
+    *,
+    localization: Path | None = None,
+    installer_bin: Path | None = None,
+) -> None:
+    cached_bs = BUILD_DIR / "butterscotch-noop" / "butterscotch"
+    if not (butterscotch_src / "CMakeLists.txt").is_file() and not cached_bs.is_file():
+        print(
+            f"5b. Skipping Butterscotch headless runtime check (not found at {butterscotch_src})."
+        )
+        return
+
+    cmd = [
+        sys.executable,
+        str(REPO_ROOT / "tools" / "verify_butterscotch.py"),
+        "--data-win",
+        str(VERIFY_ENV / "data.win"),
+        "--butterscotch-src",
+        str(butterscotch_src),
+    ]
+    if localization is not None:
+        cmd.extend(["--localization", str(localization)])
+    if installer_bin is not None:
+        cmd.extend(["--installer-bin", str(installer_bin)])
+
+    print("5b. Running Butterscotch headless runtime verification...")
+    subprocess.run(cmd, check=True)
+
+
 def package_dist() -> Path:
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     out_zip = DIST_DIR / "undertale-qol-gmloader.zip"
@@ -413,14 +449,42 @@ def main() -> None:
         action="store_true",
         help="Generate bsdiff patch/manifest and build self-contained dist/undertale-qol-installer (implies --package)",
     )
+    parser.add_argument(
+        "--skip-headless",
+        action="store_true",
+        help="Skip headless Butterscotch runtime verification",
+    )
+    parser.add_argument(
+        "--butterscotch-src",
+        type=Path,
+        default=DEFAULT_BUTTERSCOTCH_SRC,
+        help="Path to Butterscotch source tree (or set BUTTERSCOTCH_SRC)",
+    )
+    parser.add_argument(
+        "--localization",
+        type=Path,
+        help="Optional Undertale v1.08 localization data.win to verify after building installer",
+    )
     args = parser.parse_args()
 
     build_mod()
     verify_patched_data()
+    if not args.skip_headless:
+        verify_headless_runtime(args.butterscotch_src)
     if args.package or args.build_installer:
         package_dist()
     if args.build_installer:
-        build_installer()
+        installer_bin = build_installer()
+        if not args.skip_headless:
+            loc_path = args.localization or (
+                DEFAULT_PTBR_DATA_WIN if DEFAULT_PTBR_DATA_WIN.is_file() else None
+            )
+            if loc_path is not None:
+                verify_headless_runtime(
+                    args.butterscotch_src,
+                    localization=loc_path,
+                    installer_bin=installer_bin,
+                )
     print("ALL CHECKS PASSED.")
 
 
