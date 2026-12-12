@@ -348,10 +348,20 @@ gml_Object_obj_settingsmenu_Draw_0:
       var menu_max = 6;
       if (global.osflavor <= 2)
       {
-          menu_max = 5;
+          menu_max = 6;
           if (!has_pad)
-              menu_max = 4;
+              menu_max = 5;
       }
+  - type: findreplacetrim
+    find: |-
+      draw_text(20, 70, scr_gettext("settings_language"));
+      draw_text(92, 70, scr_gettext("settings_language_" + global.language));
+    code: |-
+      var lang_y = 70;
+      if (global.osflavor <= 2)
+          lang_y = 58;
+      draw_text(20, lang_y, scr_gettext("settings_language"));
+      draw_text(92, lang_y, scr_gettext("settings_language_" + global.language));
   - type: findreplacetrim
     find: |-
       if (menu == 1)
@@ -413,6 +423,16 @@ gml_Object_obj_settingsmenu_Draw_0:
           }
           menu_engage = 0;
       }
+      if (global.osflavor <= 2 && menu == 5)
+      {
+          if (menu_engage == 1 || keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right))
+          {
+              global.mod_title_overlay = !global.mod_title_overlay;
+              mod_prompts_save();
+              snd_play(snd_select);
+          }
+          menu_engage = 0;
+      }
   - type: findreplacetrim
     find: |-
       else if (obj_time.j_ch > 0)
@@ -431,42 +451,52 @@ gml_Object_obj_settingsmenu_Draw_0:
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 92, "PROMPTS");
-          draw_text(114, 92, "< " + mod_prompts_style_name(global.mod_prompt_override) + " >");
+          draw_text(20, 76, "PROMPTS");
+          draw_text(114, 76, "< " + mod_prompts_style_name(global.mod_prompt_override) + " >");
           draw_set_color(c_ltgray);
-          scr_drawtext_icons(28, 108, "\*Z Confirm  \*X Cancel  \*C Menu");
+          scr_drawtext_icons(28, 92, "\*Z Confirm  \*X Cancel  \*C Menu");
 
           if (menu != 3)
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 126, "SPRINT");
+          draw_text(20, 110, "SPRINT");
           if (global.mod_sprint_enabled)
-              draw_text(114, 126, "< ON >");
+              draw_text(114, 110, "< ON >");
           else
-              draw_text(114, 126, "< OFF >");
+              draw_text(114, 110, "< OFF >");
 
           if (menu != 4)
               draw_set_color(c_white);
           else
               draw_set_color(c_yellow);
-          draw_text(20, 144, "FULLSCREEN");
+          draw_text(20, 128, "FULLSCREEN");
           if (global.mod_fullscreen)
-              draw_text(114, 144, "< ON >");
+              draw_text(114, 128, "< ON >");
           else
-              draw_text(114, 144, "< OFF >");
+              draw_text(114, 128, "< OFF >");
+
+          if (menu != 5)
+              draw_set_color(c_white);
+          else
+              draw_set_color(c_yellow);
+          draw_text(20, 146, "TITLE HUD");
+          if (global.mod_title_overlay)
+              draw_text(114, 146, "< ON >");
+          else
+              draw_text(114, 146, "< OFF >");
 
           if (has_pad)
           {
-              if (menu != 5)
+              if (menu != 6)
                   draw_set_color(c_white);
               else
                   draw_set_color(c_yellow);
-              draw_text(20, 162, scr_gettext("settings_joyconfig"));
+              draw_text(20, 164, scr_gettext("settings_joyconfig"));
           }
       }
   - type: findreplace
     find: |-
       if (global.osflavor <= 2 && menu == 2 && menu_engage == 1)
     code: |-
-      if (global.osflavor <= 2 && menu == 5 && menu_engage == 1)
+      if (global.osflavor <= 2 && menu == 6 && menu_engage == 1)

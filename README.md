@@ -8,6 +8,7 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 4. **Overworld Sprint**
 5. **Press-to-Map Controls Menu**
 6. **In-Game Fullscreen Toggle with Startup Persistence**
+7. **Window Title Overlay (`TITLE HUD`)**
 
 > **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, generated sprites/scripts/patched bytecode passed automated decompilation checks, and the Rust installer CLI passed isolated end-to-end patch, restore, and GMLoader overlay verification). Desktop GUI rendering and interactive in-game gameplay testing are pending human verification.
 
@@ -50,6 +51,10 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds quality-of-life feat
 ### Fullscreen Toggle & Startup Persistence
 - Toggle **FULLSCREEN** (`< ON >` / `< OFF >`) from Title Screen Settings or the Overworld `CFG` menu, or press `F4` anytime.
 - The current fullscreen state is saved to `config.ini` (`fullscreen` under `[Mod]`) and restored automatically when you launch the game again.
+
+### Window Title Overlay (`TITLE HUD`)
+- Displays Undertale's live window caption (such as `UNDERTALE`, `UNDERTALE the Musical`, `Floweytale`, and event-specific title changes) in the top-left corner so caption gags remain visible in fullscreen and Gamescope / Steam Deck Gaming Mode.
+- Hides automatically when the window caption is blank or while holding `Esc` to quit, and can be toggled `ON` / `OFF` anytime via **TITLE HUD** in Title Screen Settings or Overworld `CFG` (saved to `title_overlay` in `config.ini`).
 
 ---
 
