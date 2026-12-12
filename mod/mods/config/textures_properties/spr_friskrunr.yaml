@@ -1,0 +1,11 @@
+x: 0
+y: 0
+transparent: false
+smooth: false
+preload: false
+sepmasks: 0
+bounding_box_type: 2
+bbox_left: 0
+bbox_top: 19
+bbox_right: 19
+bbox_bottom: 29
