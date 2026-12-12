@@ -1,0 +1,235 @@
+#![forbid(unsafe_code)]
+
+mod assets;
+mod gui;
+mod patch;
+mod steam;
+
+use std::path::PathBuf;
+
+use anyhow::{bail, Context, Result};
+use clap::{Parser, Subcommand, ValueEnum};
+
+use crate::assets::{load_default_manifest, resolve_gmloader_zip, resolve_patch};
+use crate::patch::{
+    generate_bsdiff_patch, inspect_install_state, install_direct_patch, install_gmloader_overlay,
+    uninstall_mod,
+};
+use crate::steam::{detect_save_dir, detect_undertale_installs, infer_steam_root, BuildKind};
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CliInstallMode {
+    Direct,
+    Gmloader,
+}
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "undertale-qol-installer",
+    version,
+    about = "Cross-platform installer for Undertale QoL Mod (Windows, Linux, Steam Deck, macOS)"
+)]
+struct Cli {
+    /// Pre-fill or target an Undertale game directory (launches GUI when no subcommand is given)
+    #[arg(long, global = true, value_name = "DIR")]
+    game_dir: Option<PathBuf>,
+
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Commands {
+    /// Detect Steam Undertale installations and save directories
+    Detect,
+
+    /// Inspect the current mod installation state in the game directory
+    Status,
+
+    /// Install the Undertale QoL mod (direct bsdiff patch by default, or GMLoader overlay)
+    Install {
+        #[arg(long, value_enum, default_value_t = CliInstallMode::Direct)]
+        mode: CliInstallMode,
+
+        /// Explicit path to a .bsdiff patch file
+        #[arg(long, value_name = "FILE")]
+        patch: Option<PathBuf>,
+
+        /// Explicit path to a patch-manifest.json file
+        #[arg(long, value_name = "FILE")]
+        manifest: Option<PathBuf>,
+
+        /// Explicit path to a GMLoader mods .zip archive
+        #[arg(long, value_name = "FILE")]
+        gmloader_zip: Option<PathBuf>,
+
+        /// Reinstall using a verified vanilla backup if already modded
+        #[arg(long)]
+        force: bool,
+
+        /// Keep AutoGameStart unchanged in GMLoader.ini instead of setting AutoGameStart=false
+        #[arg(long)]
+        keep_autogamestart: bool,
+    },
+
+    /// Restore vanilla data.win from verified backup
+    Uninstall,
+
+    /// Generate and round-trip verify a bsdiff patch from vanilla and patched data.win
+    GeneratePatch {
+        #[arg(long, value_name = "FILE")]
+        vanilla: PathBuf,
+
+        #[arg(long, value_name = "FILE")]
+        patched: PathBuf,
+
+        #[arg(long, value_name = "FILE")]
+        output: PathBuf,
+
+        #[arg(long, value_name = "FILE")]
+        manifest: PathBuf,
+    },
+}
+
+fn resolve_target_game_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
+    if let Some(dir) = explicit {
+        return Ok(dir);
+    }
+
+    let installs = detect_undertale_installs();
+    if let Some(win) = installs
+        .iter()
+        .find(|i| i.build_kind == BuildKind::WindowsBuild)
+    {
+        return Ok(win.path.clone());
+    }
+    if let Some(any) = installs.first() {
+        return Ok(any.path.clone());
+    }
+
+    bail!("Could not find an Undertale Steam folder automatically. Pass --game-dir <PATH>.")
+}
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+
+    match cli.command {
+        None => gui::run_gui(cli.game_dir),
+        Some(Commands::Detect) => {
+            let installs = detect_undertale_installs();
+            if installs.is_empty() {
+                println!("No Undertale Steam installations detected.");
+                return Ok(());
+            }
+            for (idx, inst) in installs.iter().enumerate() {
+                println!(
+                    "[{}] {} ({})",
+                    idx + 1,
+                    inst.path.display(),
+                    inst.build_kind.label()
+                );
+                if let Some(save) = &inst.save_dir {
+                    println!("    Saves/config: {}", save.display());
+                }
+            }
+            Ok(())
+        }
+        Some(Commands::Status) => {
+            let game_dir = resolve_target_game_dir(cli.game_dir)?;
+            let manifest = load_default_manifest();
+            let insp = inspect_install_state(&game_dir, &manifest)?;
+            println!("Folder:   {}", insp.game_dir.display());
+            println!("State:    {}", insp.state.label());
+            if let Some(hash) = &insp.data_win_sha256 {
+                println!(
+                    "data.win: {} ({} bytes)",
+                    hash,
+                    insp.data_win_size.unwrap_or(0)
+                );
+            }
+            if let Some(bak) = &insp.backup_path {
+                println!("Backup:   {}", bak.display());
+            }
+            println!("GMLoader: {} (mods/: {})", insp.has_gmloader_exe, insp.has_mods_dir);
+            if let Some(val) = &insp.gmloader_ini_autogamestart {
+                println!("AutoGameStart={val}");
+            }
+            if let Some(save_dir) =
+                detect_save_dir(infer_steam_root(&game_dir).as_deref(), &game_dir)
+            {
+                println!("Saves:    {}", save_dir.display());
+            }
+            Ok(())
+        }
+        Some(Commands::Install {
+            mode,
+            patch,
+            manifest,
+            gmloader_zip,
+            force,
+            keep_autogamestart,
+        }) => {
+            let game_dir = resolve_target_game_dir(cli.game_dir)?;
+            let mut log = |msg: &str| println!("{msg}");
+
+            match mode {
+                CliInstallMode::Direct => {
+                    let (payload, resolved_manifest) =
+                        resolve_patch(patch.as_deref(), manifest.as_deref())?;
+                    println!("Loaded {} ({} bytes).", payload.source_label, payload.bytes.len());
+                    let insp = install_direct_patch(
+                        &game_dir,
+                        &payload.bytes,
+                        &resolved_manifest,
+                        force,
+                        &mut log,
+                    )?;
+                    println!("Final state: {}", insp.state.label());
+                }
+                CliInstallMode::Gmloader => {
+                    let payload = resolve_gmloader_zip(gmloader_zip.as_deref())?;
+                    println!("Loaded {} ({} bytes).", payload.source_label, payload.bytes.len());
+                    let base_manifest = load_default_manifest();
+                    let insp = install_gmloader_overlay(
+                        &game_dir,
+                        &payload.bytes,
+                        &base_manifest,
+                        !keep_autogamestart,
+                        &mut log,
+                    )?;
+                    println!("Final state: {}", insp.state.label());
+                }
+            }
+            Ok(())
+        }
+        Some(Commands::Uninstall) => {
+            let game_dir = resolve_target_game_dir(cli.game_dir)?;
+            let manifest = load_default_manifest();
+            let mut log = |msg: &str| println!("{msg}");
+            let insp = uninstall_mod(&game_dir, &manifest, &mut log)?;
+            println!("Final state: {}", insp.state.label());
+            Ok(())
+        }
+        Some(Commands::GeneratePatch {
+            vanilla,
+            patched,
+            output,
+            manifest,
+        }) => {
+            let generated = generate_bsdiff_patch(&vanilla, &patched, &output, &manifest)
+                .context("Failed to generate bsdiff patch")?;
+            println!("Generated patch:    {}", output.display());
+            println!("Generated manifest: {}", manifest.display());
+            println!("Vanilla SHA-256:    {}", generated.vanilla_sha256);
+            println!(
+                "Patched SHA-256:    {}",
+                generated.patched_sha256.as_deref().unwrap_or("")
+            );
+            println!(
+                "Patch SHA-256:      {}",
+                generated.patch_sha256.as_deref().unwrap_or("")
+            );
+            Ok(())
+        }
+    }
+}
