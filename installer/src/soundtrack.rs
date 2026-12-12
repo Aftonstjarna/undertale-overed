@@ -953,8 +953,16 @@ fn title_candidates_from_filename(stem: &str) -> (Vec<String>, Option<u16>) {
     if !trimmed.is_empty() {
         candidates.push(trimmed.to_string());
     }
+    let mut split_rights = Vec::new();
     if let Some((_, after_artist)) = trimmed.split_once(" - ") {
-        let right = after_artist.trim();
+        split_rights.push(after_artist.trim());
+    }
+    if let Some((_, after_last)) = trimmed.rsplit_once(" - ") {
+        if !split_rights.contains(&after_last.trim()) {
+            split_rights.push(after_last.trim());
+        }
+    }
+    for right in split_rights {
         let right_digits = right.chars().take_while(|c| c.is_ascii_digit()).count();
         if lead_num.is_none() && (1..=3).contains(&right_digits) {
             let after_num = right[right_digits..].trim_start();
@@ -995,15 +1003,15 @@ fn match_console_extra_filename(norm: &str) -> Option<&'static str> {
     match norm {
         "madmewmew" | "mewmew" | "musmewmew" | "battlewithmadmewmew" => Some("mus_mewmew.ogg"),
         "dogcasino" | "musdogshrinexbox" => Some("mus_dogshrine_xbox.ogg"),
-        "dogshrine" | "musdogshrine1" => Some("mus_dogshrine_1.ogg"),
+        "dogshrine" | "mysteriousshrine" | "musdogshrine1" => Some("mus_dogshrine_1.ogg"),
+        "absolutelyoverfamiliarshrine" | "musdogshrine2" => Some("mus_dogshrine_2.ogg"),
         _ => None,
     }
 }
 
-fn collect_audio_files(dir: &Path) -> Vec<PathBuf> {
-    let mut files = Vec::new();
+fn collect_audio_from_dir_tree(dir: &Path, files: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(dir) else {
-        return files;
+        return;
     };
     for entry in entries.flatten() {
         let p = entry.path();
@@ -1026,6 +1034,38 @@ fn collect_audio_files(dir: &Path) -> Vec<PathBuf> {
             files.push(p);
         }
     }
+}
+
+fn collect_audio_files(dir: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    collect_audio_from_dir_tree(dir, &mut files);
+
+    // Also include matching sibling Bonus folders (e.g. "UNDERTALE Soundtrack Bonus" alongside "UNDERTALE Soundtrack").
+    if let (Some(parent), Some(dir_name)) = (
+        dir.parent(),
+        dir.file_name().and_then(|n| n.to_str()),
+    ) {
+        let dir_lower = dir_name.to_ascii_lowercase();
+        if let Ok(siblings) = fs::read_dir(parent) {
+            for sib in siblings.flatten() {
+                let sp = sib.path();
+                if !sp.is_dir() {
+                    continue;
+                }
+                let Some(sib_name) = sp.file_name().and_then(|n| n.to_str()) else {
+                    continue;
+                };
+                let sib_lower = sib_name.to_ascii_lowercase();
+                if sib_lower != dir_lower
+                    && sib_lower.starts_with(&dir_lower)
+                    && sib_lower.contains("bonus")
+                {
+                    collect_audio_from_dir_tree(&sp, &mut files);
+                }
+            }
+        }
+    }
+
     files.sort();
     files
 }
@@ -2069,11 +2109,21 @@ mod tests {
         if !album.is_dir() {
             return;
         }
+        let bonus = Path::new("/home/afton/Music/rufin/Toby Fox/UNDERTALE Soundtrack Bonus");
         let plan = inspect_soundtrack_dir(album).unwrap();
-        assert_eq!(plan.audio_files_scanned, 101);
-        assert_eq!(plan.matched_game_tracks, OST_RECIPES.len());
         assert!(plan.missing_ost_tracks.is_empty());
-        assert!(!plan.has_mewmew);
+        if bonus.is_dir() {
+            assert_eq!(plan.audio_files_scanned, 109);
+            assert_eq!(plan.matched_game_tracks, OST_RECIPES.len() + 3);
+            assert!(plan.has_mewmew);
+            assert!(plan.jobs.iter().any(|j| j.out_filename == "mus_mewmew.ogg"));
+            assert!(plan.jobs.iter().any(|j| j.out_filename == "mus_dogshrine_1.ogg"));
+            assert!(plan.jobs.iter().any(|j| j.out_filename == "mus_dogshrine_2.ogg"));
+        } else {
+            assert_eq!(plan.audio_files_scanned, 101);
+            assert_eq!(plan.matched_game_tracks, OST_RECIPES.len());
+            assert!(!plan.has_mewmew);
+        }
 
         let detected = detect_soundtrack_dirs(None);
         let canon_album = fs::canonicalize(album).unwrap_or_else(|_| album.to_path_buf());

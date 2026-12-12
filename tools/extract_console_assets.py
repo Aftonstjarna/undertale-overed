@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import shutil
 import struct
+import subprocess
 import sys
 import zlib
 from PIL import Image
@@ -23,6 +24,10 @@ XBOX_XDELTA = XBOX_PORT_DIR / "ut_xbox_fix_pcport.xdelta"
 XBOX_MUSIC_OGG = XBOX_PORT_DIR / "mus_dogshrine_xbox.ogg"
 
 SWITCH_ROMFS_DIR = Path("/home/afton/.dev/undertale/example mods/Undertale -NSP-/romfs")
+LOCAL_BONUS_DIRS = (
+    Path("/home/afton/Music/rufin/Toby Fox/UNDERTALE Soundtrack Bonus"),
+    Path("/home/afton/Music/rufin/Toby Fox/UNDERTALE Soundtrack"),
+)
 
 OUT_DIR = REPO_ROOT / "build" / "console_assets"
 XBOX_DATA_WIN = OUT_DIR / "xbox_data.win"
@@ -622,6 +627,59 @@ def main() -> None:
                 shutil.copy2(src, OUT_AUDIO_DIR / base)
                 switch_audio.append(base)
                 break
+
+    mew_dest = OUT_AUDIO_DIR / "mus_mewmew.ogg"
+    if "mus_mewmew.ogg" not in switch_audio:
+        mew_src = None
+        for bdir in LOCAL_BONUS_DIRS:
+            if not bdir.is_dir():
+                continue
+            for cand in sorted(bdir.iterdir()):
+                if not cand.is_file() or cand.stat().st_size < 128:
+                    continue
+                low = cand.name.lower()
+                if cand.suffix.lower() in (".flac", ".ogg", ".wav") and (
+                    "mad mew mew" in low or "mus_mewmew" in low
+                ):
+                    mew_src = cand
+                    break
+            if mew_src is not None:
+                break
+        if mew_src is not None:
+            if mew_src.suffix.lower() == ".ogg":
+                shutil.copy2(mew_src, mew_dest)
+                switch_audio.append("mus_mewmew.ogg(bonus)")
+            else:
+                ffmpeg_bin = shutil.which("ffmpeg")
+                if ffmpeg_bin:
+                    if not mew_dest.is_file() or mew_dest.stat().st_mtime < mew_src.stat().st_mtime:
+                        tmp_mew = mew_dest.with_suffix(".ogg.tmp")
+                        subprocess.run(
+                            [
+                                ffmpeg_bin,
+                                "-y",
+                                "-v",
+                                "error",
+                                "-nostdin",
+                                "-i",
+                                str(mew_src),
+                                "-vn",
+                                "-ar",
+                                "44100",
+                                "-ac",
+                                "2",
+                                "-c:a",
+                                "libvorbis",
+                                "-q:a",
+                                "8",
+                                "-f",
+                                "ogg",
+                                str(tmp_mew),
+                            ],
+                            check=True,
+                        )
+                        tmp_mew.replace(mew_dest)
+                    switch_audio.append("mus_mewmew.ogg(bonus-flac)")
 
     text_index = write_console_text_artifacts(xbox, vanilla)
     print(
