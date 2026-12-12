@@ -7,7 +7,7 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds four quality-of-life
 3. **Overworld Menu Quicksave & `F5` Hotkey**
 4. **Overworld Sprint**
 
-> **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, and all generated sprites, scripts, and patched bytecode entries passed automated decompilation checks). Interactive in-game gameplay testing is pending human verification.
+> **Status:** Implemented and verified against Undertale v1.08 (`data.win` compiled cleanly via GMLoader with zero errors/warnings, generated sprites/scripts/patched bytecode passed automated decompilation checks, and the Rust installer CLI passed isolated end-to-end patch, restore, and GMLoader overlay verification). Desktop GUI rendering and interactive in-game gameplay testing are pending human verification.
 
 ---
 
@@ -54,7 +54,45 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds four quality-of-life
 
 ---
 
-## Installation (GMLoader)
+## Easy Installer (Windows, Linux, Steam Deck, macOS)
+
+The native Rust installer (`dist/undertale-qol-installer`) supports both a desktop GUI window and headless CLI commands, with two install methods:
+
+- **Direct Patch (Recommended):** Applies the built-in `bsdiff` patch directly to `data.win` v1.08, verifies SHA-256 checksums, creates a verified `data.win.vanilla.bak` backup, and lets you uninstall cleanly back to vanilla. No Wine, Proton wrapper, or `GMLoader.exe` is required during installation on Linux, Steam Deck, or macOS.
+- **GMLoader Overlay:** Extracts the `mods/` archive into your Undertale folder for stacking with other GMLoader mods (and updates `AutoGameStart=false` in `GMLoader.ini` by default on Linux and macOS).
+
+### GUI Usage
+
+Launch `undertale-qol-installer` (double-click on desktop or run it from a terminal). It scans Steam's `libraryfolders.vdf` (including Steam Deck SD cards and Flatpak Steam) to pre-select your Undertale folder, shows whether `data.win` is vanilla or already modded, and provides **Install Mod** and **Uninstall / Restore Vanilla** buttons.
+
+### CLI Usage
+
+```bash
+# List auto-detected Undertale folders and save/config directories
+./undertale-qol-installer detect
+
+# Check current mod and backup state
+./undertale-qol-installer status
+
+# Install directly into auto-detected Undertale (or pass --game-dir <DIR>)
+./undertale-qol-installer install
+
+# Restore vanilla data.win from verified backup
+./undertale-qol-installer uninstall
+
+# Alternatively, extract the GMLoader mods/ overlay for stacking with other mods
+./undertale-qol-installer install --mode gmloader
+```
+
+### Linux & Steam Deck Notes
+
+- **Use the Windows build via Proton:** In Steam, open **Undertale → Properties → Compatibility** and enable **Force the use of a specific Steam Play compatibility tool** (e.g., Proton 10.0 or Proton Experimental) so Steam installs `data.win` (v1.08) rather than the incompatible `assets/game.unx` depot. After switching, run **Direct Patch** natively in `undertale-qol-installer` and launch Undertale from Steam.
+- **Steam Input & `AUTO` prompts:** With Steam Input active, Proton exposes controllers as XInput devices so `AUTO` selects Xbox prompts. Pick your controller style in the in-game **PROMPTS** menu or disable Steam Input for Undertale in Steam Properties.
+- **Save & config folder:** Under Proton, `config.ini` and `achievements.ini` are stored alongside your saves in `~/.local/share/Steam/steamapps/compatdata/391540/pfx/drive_c/users/steamuser/AppData/Local/UNDERTALE/`.
+
+---
+
+## Manual Installation (GMLoader)
 
 1. Install **GMLoader** (`v1.0.8` or compatible) into your Undertale PC Steam v1.08 game folder.
 2. Copy the `mods/` folder from `mod/mods` (or extract `dist/undertale-qol-gmloader.zip`) into your Undertale folder, merging with GMLoader's `mods/` directory.
@@ -77,17 +115,26 @@ A GMLoader mod for **Undertale (PC Steam v1.08)** that adds four quality-of-life
 
 ## Building & Verifying from Source
 
-Requires Python 3 (with Pillow), ImageMagick (`magick`), and Proton Wine (tested with Proton 10.0) along with the reference archives in `/home/afton/.dev/undertale/`.
+Requires Python 3 (with Pillow), ImageMagick (`magick`), Proton Wine (tested with Proton 10.0), and Rust/Cargo (`rustc` + `cargo`) along with the reference archives in `/home/afton/.dev/undertale/`.
 
 ```bash
 # Regenerate pixel-art prompt sprites, trophy icons, and Frisk running strips
 python3 tools/generate_assets.py
 
-# Build and verify in an isolated temporary directory (never touches Steam's data.win)
-python3 tools/build_and_verify.py --package
+# Build mod data.win, verify decompilation, package zip, generate bsdiff patch,
+# and compile the self-contained Rust installer into dist/undertale-qol-installer
+python3 tools/build_and_verify.py --build-installer
 ```
 
-`build_and_verify.py` outputs the distributable archive at `dist/undertale-qol-gmloader.zip`.
+Or build the Rust installer crate by itself:
+
+```bash
+cd installer
+cargo test --offline
+cargo build --release --locked
+```
+
+When `dist/undertale-qol-v1.08.bsdiff`, `dist/patch-manifest.json`, and `dist/undertale-qol-gmloader.zip` are present before `cargo build`, `installer/build.rs` embeds them into the compiled `undertale-qol-installer` binary automatically.
 
 ---
 
