@@ -34,6 +34,8 @@ const TASTE_RULE_DARK: Color32 = Color32::from_rgb(0x2B, 0x2B, 0x33);
 const FONT_PIXEL_REGULAR: &[u8] = include_bytes!("../assets/fonts/PixelifySans-Regular.ttf");
 const FONT_PIXEL_BOLD: &[u8] = include_bytes!("../assets/fonts/PixelifySans-Bold.ttf");
 const FONT_MICRO: &[u8] = include_bytes!("../assets/fonts/Silkscreen-Regular.ttf");
+const ICON_PNG_256: &[u8] = include_bytes!("../assets/undertale-overed.png");
+const APP_ID: &str = "undertale-overed-installer";
 
 /// Pixel-exact 16x16 Undertale soul heart bitmap (`spr_heart`).
 const HEART_BITMAP_16X16: [u16; 16] = [
@@ -1671,13 +1673,81 @@ impl eframe::App for InstallerApp {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn ensure_linux_wayland_desktop_icon(
+    data_local_dir: &std::path::Path,
+    exe_path: Option<&std::path::Path>,
+) -> std::io::Result<bool> {
+    let icon_dir = data_local_dir.join("icons/hicolor/256x256/apps");
+    let apps_dir = data_local_dir.join("applications");
+    let icon_path = icon_dir.join("undertale-overed.png");
+    let desktop_path = apps_dir.join("undertale-overed-installer.desktop");
+
+    let mut changed = false;
+    std::fs::create_dir_all(&icon_dir)?;
+    if std::fs::read(&icon_path).ok().as_deref() != Some(ICON_PNG_256) {
+        std::fs::write(&icon_path, ICON_PNG_256)?;
+        changed = true;
+    }
+
+    let exec_cmd = exe_path
+        .and_then(|p| p.to_str())
+        .map(|s| {
+            if s.contains(' ') || s.contains('"') || s.contains('\\') {
+                format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+            } else {
+                s.to_string()
+            }
+        })
+        .unwrap_or_else(|| APP_ID.to_string());
+
+    let desktop_body = format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Name=Undertale Overed Installer\n\
+         Comment=Cross-platform installer for Undertale Overed\n\
+         Exec={exec_cmd}\n\
+         Icon={}\n\
+         StartupWMClass={APP_ID}\n\
+         Categories=Game;Utility;\n\
+         Terminal=false\n\
+         NoDisplay=true\n",
+        icon_path.display()
+    );
+
+    std::fs::create_dir_all(&apps_dir)?;
+    if std::fs::read_to_string(&desktop_path).ok().as_deref() != Some(desktop_body.as_str()) {
+        std::fs::write(&desktop_path, desktop_body.as_bytes())?;
+        changed = true;
+    }
+
+    Ok(changed)
+}
+
+#[cfg(target_os = "linux")]
+fn register_linux_wayland_icon() {
+    let Some(data_local_dir) = dirs::data_local_dir() else {
+        return;
+    };
+    let exe_path = std::env::current_exe().ok();
+    if let Ok(true) = ensure_linux_wayland_desktop_icon(&data_local_dir, exe_path.as_deref()) {
+        let _ = std::process::Command::new("kbuildsycoca6")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+}
+
 pub fn run_gui(
     initial_game_dir: Option<PathBuf>,
     initial_soundtrack_dir: Option<PathBuf>,
 ) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    register_linux_wayland_icon();
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_app_id("undertale-overed-installer")
+            .with_app_id(APP_ID)
             .with_inner_size([660.0, 620.0])
             .with_min_inner_size([460.0, 420.0])
             .with_icon(Arc::new(make_heart_window_icon()))
@@ -1736,5 +1806,24 @@ mod tests {
             .count();
         assert!(red_pixels > 0);
         assert_eq!(red_pixels + transparent_pixels, 64 * 64);
+    }
+
+    #[test]
+    fn writes_linux_wayland_desktop_icon_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let fake_exe = tmp.path().join("undertale-overed-installer");
+        let first = ensure_linux_wayland_desktop_icon(tmp.path(), Some(&fake_exe)).unwrap();
+        assert!(first);
+
+        let icon_path = tmp.path().join("icons/hicolor/256x256/apps/undertale-overed.png");
+        let desktop_path = tmp.path().join("applications/undertale-overed-installer.desktop");
+        assert_eq!(std::fs::read(&icon_path).unwrap(), ICON_PNG_256);
+
+        let desktop_txt = std::fs::read_to_string(&desktop_path).unwrap();
+        assert!(desktop_txt.contains("StartupWMClass=undertale-overed-installer"));
+        assert!(desktop_txt.contains(&format!("Icon={}", icon_path.display())));
+
+        let second = ensure_linux_wayland_desktop_icon(tmp.path(), Some(&fake_exe)).unwrap();
+        assert!(!second);
     }
 }
