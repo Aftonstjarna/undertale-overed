@@ -105,10 +105,11 @@ The native Rust installer (`dist/undertale-qol-installer`) supports both a deskt
 
 - **Direct Patch (Recommended):** Applies the built-in `bsdiff` patch directly to `data.win` v1.08, verifies SHA-256 checksums, creates a verified `data.win.vanilla.bak` backup, and lets you uninstall cleanly back to vanilla. No Wine, Proton wrapper, or `GMLoader.exe` is required during installation on Linux, Steam Deck, or macOS. Optionally choose an existing Undertale v1.08 localization `data.win` (via GUI **Choose...** or CLI `--localization <FILE>`, supporting both standard IFF and older WinPack/TranslaTale localization builds) to merge translated dialogue, accented fonts, and localized sprites/textures directly with the QoL mod.
 - **GMLoader Overlay:** Extracts the `mods/` archive into your Undertale folder for stacking with other GMLoader mods (and updates `AutoGameStart=false` in `GMLoader.ini` by default on Linux and macOS).
+- **Soundtrack Replacement (FLAC / Lossless OST, Pending Human Testing):** Optionally point the installer (`OST:` folder picker in GUI, or `--soundtrack <DIR>` / `replace-soundtrack` in CLI) at an Undertale FLAC/audio album folder (such as `UNDERTALE Soundtrack`). Requires `ffmpeg` on `PATH` and matches tracks by FLAC Vorbis metadata and filename across 121 in-game music tracks with OST timing, volume, splice, and pitch alignment (`libvorbis` `-q:a 9` by default). If your album includes **Mad Mew Mew** (or `mus_mewmew.*` / `mus_dogshrine_xbox.*`), it automatically writes `mus_mewmew.ogg` and switches the Mad Mew Mew battle to it in-game. Original `.ogg` files are backed up in `soundtrack.vanilla.bak/` and restored cleanly on uninstall or `replace-soundtrack --restore`.
 
 ### GUI Usage
 
-Launch `undertale-qol-installer` (double-click on desktop or run it from a terminal). It scans Steam's `libraryfolders.vdf` (including Steam Deck SD cards and Flatpak Steam) to pre-select your Undertale folder, shows whether `data.win` is vanilla or already modded, and provides **Install Mod** and **Uninstall / Restore Vanilla** buttons.
+Launch `undertale-qol-installer` (double-click on desktop or run it from a terminal). It scans Steam's `libraryfolders.vdf` (including Steam Deck SD cards and Flatpak Steam) to pre-select your Undertale folder, shows whether `data.win` is vanilla or already modded, lets you pick optional localization (`LOC:`) and soundtrack album (`OST:`) paths, and provides **Install Mod**, **Replace Music**, and **Restore Vanilla** buttons.
 
 ### CLI Usage
 
@@ -125,7 +126,14 @@ Launch `undertale-qol-installer` (double-click on desktop or run it from a termi
 # Install merged with an existing Undertale v1.08 localization data.win
 ./undertale-qol-installer install --localization /path/to/localization/data.win
 
-# Restore vanilla data.win from verified backup
+# Install mod and replace music from a local FLAC/audio album folder
+./undertale-qol-installer install --soundtrack "/path/to/UNDERTALE Soundtrack"
+
+# Replace or restore soundtrack tracks standalone without touching data.win
+./undertale-qol-installer replace-soundtrack --soundtrack "/path/to/UNDERTALE Soundtrack"
+./undertale-qol-installer replace-soundtrack --restore
+
+# Restore vanilla data.win (and any backed-up soundtrack tracks) from verified backup
 ./undertale-qol-installer uninstall
 
 # Alternatively, extract the GMLoader mods/ overlay for stacking with other mods
@@ -135,6 +143,7 @@ Launch `undertale-qol-installer` (double-click on desktop or run it from a termi
 ### Linux & Steam Deck Notes
 
 - **Use the Windows build via Proton:** In Steam, open **Undertale → Properties → Compatibility** and enable **Force the use of a specific Steam Play compatibility tool** (e.g., Proton 10.0 or Proton Experimental) so Steam installs `data.win` (v1.08) rather than the incompatible `assets/game.unx` depot. After switching, run **Direct Patch** natively in `undertale-qol-installer` and launch Undertale from Steam.
+- **FLAC soundtrack replacement:** Make sure `ffmpeg` is installed on your system (e.g., `ffmpeg` via your distribution package manager, Flatpak/Toolbox, or Homebrew on macOS / `winget install Gyan.FFmpeg` on Windows) before converting a FLAC OST folder.
 - **Steam Input & `AUTO` prompts:** With Steam Input active, Proton exposes controllers as XInput devices so `AUTO` selects Xbox prompts. Pick your controller style in the in-game **PROMPTS** menu or disable Steam Input for Undertale in Steam Properties.
 - **Save & config folder:** Under Proton, `config.ini` and `achievements.ini` are stored alongside your saves in `~/.local/share/Steam/steamapps/compatdata/391540/pfx/drive_c/users/steamuser/AppData/Local/UNDERTALE/`.
 
@@ -202,5 +211,6 @@ When `dist/undertale-qol-v1.08.bsdiff`, `dist/patch-manifest.json`, and `dist/un
 - **Al. Lopez (`AL2009man`)** — [Gamepad Prompt Asset Pack](https://github.com/AL2009man/Gamepad-Prompt-Asset-Pack) (MIT License) for positional/controller prompt references.
 - **Senjay-id** — [GMLoader](https://github.com/Senjay-id/GMLoader).
 - **UndertaleModTool Team** — [UndertaleModLib & Underanalyzer](https://github.com/UnderminersTeam/UndertaleModTool).
+- **SoBiT (`sobitcorp`)** — [FlacMyGame](https://github.com/sobitcorp/FlacMyGame) for the Undertale OST-to-game track mapping, pitch/gain offsets, and splice recipes adapted into the soundtrack replacer.
 - **MrPowerGamerBR & Butterscotch Contributors** — [Butterscotch Runner](https://github.com/ButterscotchRunner/Butterscotch) for headless GameMaker runtime verification and WinPack/TranslaTale `TPAG` compatibility reference.
 - **Stefie Justprince (`eifetx`) & Jason Kottke** — [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) and [Silkscreen](https://github.com/googlefonts/silkscreen) (SIL Open Font License 1.1) embedded in the Rust installer UI.
