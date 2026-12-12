@@ -141,22 +141,47 @@ GLYPHS_3X5 = {
 }
 
 
-def write_sprite_yaml(name: str, extra: str = "") -> None:
+def write_sprite_yaml(
+    name: str,
+    width: int,
+    height: int,
+    frames: int = 1,
+    bbox: tuple[int, int, int, int] | None = None,
+) -> None:
+    if bbox is None:
+        bbox_type = 0
+        bl, bt, br, bb = 0, 0, max(0, width - 1), max(0, height - 1)
+    else:
+        bbox_type = 2
+        bl, bt, br, bb = bbox
     content = (
+        f"frames: {frames}\n"
         "x: 0\n"
         "y: 0\n"
+        "speed_type: 0\n"
+        "frame_speed: 15\n"
+        f"bounding_box_type: {bbox_type}\n"
+        f"bbox_left: {bl}\n"
+        f"bbox_right: {br}\n"
+        f"bbox_bottom: {bb}\n"
+        f"bbox_top: {bt}\n"
+        "sepmasks: 0\n"
         "transparent: false\n"
         "smooth: false\n"
         "preload: false\n"
-        "sepmasks: 0\n"
-        + extra
     )
     (PROPS_DIR / f"{name}.yaml").write_text(content, encoding="utf-8")
 
 
-def save_sprite(name: str, img: Image.Image, extra_yaml: str = "") -> None:
-    img.save(TEXTURES_DIR / f"{name}_0.png", format="PNG")
-    write_sprite_yaml(name, extra_yaml)
+def save_sprite(
+    name: str,
+    img: Image.Image,
+    frames: int = 1,
+    bbox: tuple[int, int, int, int] | None = None,
+) -> None:
+    img.save(TEXTURES_DIR / f"{name}.png", format="PNG")
+    frame_w = img.width // frames
+    write_sprite_yaml(name, frame_w, img.height, frames=frames, bbox=bbox)
 
 
 def new_canvas(w: int, h: int) -> Image.Image:
@@ -399,15 +424,15 @@ def generate_trophy_sprites() -> int:
     ]
     for spr_name, src_name in mapping:
         src = UNDERTALE_REF_DIR / src_name
-        out_png = TEXTURES_DIR / f"{spr_name}_0.png"
+        out_png = TEXTURES_DIR / f"{spr_name}.png"
         subprocess.run(
-            ["magick", str(src), "-filter", "point", "-resize", "25x25", str(out_png)],
+            ["magick", str(src), "-filter", "point", "-resize", "25x25", f"PNG32:{out_png}"],
             check=True,
         )
-        write_sprite_yaml(spr_name)
+        write_sprite_yaml(spr_name, 25, 25, frames=1)
 
     # Create dark silhouette locked trophy icon based on Bronze sprite
-    bronze = Image.open(TEXTURES_DIR / "spr_trophy_bronze_0.png").convert("RGBA")
+    bronze = Image.open(TEXTURES_DIR / "spr_trophy_bronze.png").convert("RGBA")
     locked = Image.new("RGBA", bronze.size, BLACK)
     bpx = bronze.load()
     lpx = locked.load()
@@ -423,28 +448,39 @@ def generate_trophy_sprites() -> int:
 
 
 def extract_run_sprites() -> int:
-    extra_yaml = (
-        "bounding_box_type: 2\n"
-        "bbox_left: 0\n"
-        "bbox_top: 19\n"
-        "bbox_right: 19\n"
-        "bbox_bottom: 29\n"
-    )
+    import io
+
+    bbox = (0, 19, 19, 29)
+    specs = [
+        ("spr_friskrund", 4),
+        ("spr_friskrunr", 8),
+        ("spr_friskrunu", 4),
+    ]
     extracted = 0
     with zipfile.ZipFile(RUN_MOD_ZIP, "r") as zf:
-        for info in zf.infolist():
-            if info.filename.startswith("Frisk Running Sprites/") and info.filename.endswith(".png"):
-                fname = Path(info.filename).name
-                (TEXTURES_DIR / fname).write_bytes(zf.read(info))
+        for spr_name, nframes in specs:
+            frames_imgs = []
+            for idx in range(nframes):
+                entry = f"Frisk Running Sprites/{spr_name}_{idx}.png"
+                im = Image.open(io.BytesIO(zf.read(entry))).convert("RGBA")
+                frames_imgs.append(im)
                 extracted += 1
-    for spr in ("spr_friskrund", "spr_friskrunr", "spr_friskrunu"):
-        write_sprite_yaml(spr, extra_yaml)
+            fw, fh = frames_imgs[0].size
+            strip = Image.new("RGBA", (fw * nframes, fh), TRANSPARENT)
+            for idx, im in enumerate(frames_imgs):
+                strip.paste(im, (idx * fw, 0))
+            save_sprite(spr_name, strip, frames=nframes, bbox=bbox)
     return extracted
 
 
 def main() -> None:
     TEXTURES_DIR.mkdir(parents=True, exist_ok=True)
     PROPS_DIR.mkdir(parents=True, exist_ok=True)
+
+    for old_png in TEXTURES_DIR.glob("*.png"):
+        old_png.unlink()
+    for old_yaml in PROPS_DIR.glob("*.yaml"):
+        old_yaml.unlink()
 
     prompts = generate_prompt_sprites()
     trophies = generate_trophy_sprites()
