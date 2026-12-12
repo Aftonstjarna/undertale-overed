@@ -1,7 +1,14 @@
 ossafe_ini_open("config.ini");
 ini_write_real("Mod", "prompt_override", global.mod_prompt_override);
+ini_write_real("Mod", "kb_b0", global.mod_kb_b0);
+ini_write_real("Mod", "kb_b1", global.mod_kb_b1);
+ini_write_real("Mod", "kb_b2", global.mod_kb_b2);
+ini_write_real("Mod", "kb_sprint", global.mod_kb_sprint);
+ini_write_real("Mod", "kb_quicksave", global.mod_kb_quicksave);
 ini_write_real("Mod", "gp_b0", global.mod_gp_b0);
 ini_write_real("Mod", "gp_b1", global.mod_gp_b1);
 ini_write_real("Mod", "gp_b2", global.mod_gp_b2);
+ini_write_real("Mod", "gp_sprint", global.mod_gp_sprint);
+ini_write_real("Mod", "gp_quicksave", global.mod_gp_quicksave);
 ini_write_real("Mod", "sprint_enabled", global.mod_sprint_enabled);
 ossafe_ini_close();

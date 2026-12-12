@@ -12,7 +12,7 @@ gml_Object_obj_mainchara_Step_0:
     code: |-
       var rq_spd = 1;
       var rq_aspd = 1;
-      var rq_key = (global.mod_sprint_enabled != 0) && control_check(1) && (movement == 1) && (global.interact == 0) && (global.inbattle == 0);
+      var rq_key = (global.mod_sprint_enabled != 0) && mod_controls_sprint_held() && (movement == 1) && (global.interact == 0) && (global.inbattle == 0);
       if (rq_key)
       {
           if (!variable_instance_exists(id, "frisk_xrun_acc"))

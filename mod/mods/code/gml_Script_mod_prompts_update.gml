@@ -3,13 +3,16 @@ if (global.mod_quicksave_toast_timer > 0)
     global.mod_quicksave_toast_timer -= 1;
 }
 
+global.mod_gp_lt_prev = global.mod_gp_lt_cur;
+global.mod_gp_rt_prev = global.mod_gp_rt_cur;
+
 // Check real keyboard input BEFORE obj_time_Step_1 synthesizes arrow keys from gamepad
-var kb_active = keyboard_check_pressed(ord("Z"))
-    || keyboard_check_pressed(ord("X"))
-    || keyboard_check_pressed(ord("C"))
+var kb_active = (global.mod_kb_b0 > 0 && keyboard_check_pressed(global.mod_kb_b0))
+    || (global.mod_kb_b1 > 0 && keyboard_check_pressed(global.mod_kb_b1))
+    || (global.mod_kb_b2 > 0 && keyboard_check_pressed(global.mod_kb_b2))
+    || (global.mod_kb_sprint > 0 && keyboard_check_pressed(global.mod_kb_sprint))
+    || (global.mod_kb_quicksave > 0 && keyboard_check_pressed(global.mod_kb_quicksave))
     || keyboard_check_pressed(vk_enter)
-    || keyboard_check_pressed(vk_shift)
-    || keyboard_check_pressed(vk_control)
     || keyboard_check_pressed(vk_escape)
     || (keyboard_check_pressed(vk_up) && !obj_time.j_fu)
     || (keyboard_check_pressed(vk_down) && !obj_time.j_fd)
@@ -39,6 +42,8 @@ for (var i = 0; i < gp_max; i += 1)
             || gamepad_button_check(i, gp_padd)
             || gamepad_button_check(i, gp_padl)
             || gamepad_button_check(i, gp_padr)
+            || gamepad_button_value(i, gp_shoulderlb) > 0.35
+            || gamepad_button_value(i, gp_shoulderrb) > 0.35
             || abs(gamepad_axis_value(i, gp_axislh)) > 0.35
             || abs(gamepad_axis_value(i, gp_axislv)) > 0.35;
         if (has_input)
@@ -57,6 +62,22 @@ if (active_slot >= 0)
 else if (global.mod_gp_slot < 0 || !gamepad_is_connected(global.mod_gp_slot))
 {
     global.mod_gp_slot = first_connected;
+}
+
+var cur_slot = global.mod_gp_slot;
+if (cur_slot < 0 && global.osflavor >= 4)
+{
+    cur_slot = 0;
+}
+if (cur_slot >= 0)
+{
+    global.mod_gp_lt_cur = (gamepad_button_value(cur_slot, gp_shoulderlb) > 0.35);
+    global.mod_gp_rt_cur = (gamepad_button_value(cur_slot, gp_shoulderrb) > 0.35);
+}
+else
+{
+    global.mod_gp_lt_cur = 0;
+    global.mod_gp_rt_cur = 0;
 }
 
 if (global.mod_gp_slot >= 0)

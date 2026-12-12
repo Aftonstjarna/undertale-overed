@@ -3,7 +3,7 @@ gml_Object_obj_time_Step_1:
     find: |-
       if (canquit == 1)
     code: |-
-      if (keyboard_check_pressed(vk_f5))
+      if (!global.mod_map_listening && mod_controls_quicksave_pressed())
       {
           if (global.interact == 0 && mod_quicksave_can_save())
           {
@@ -46,6 +46,15 @@ gml_Object_obj_overworldcontroller_Draw_0:
           }
           exit;
       }
+      if (global.menuno == 12)
+      {
+          if (mod_controls_draw_menu(xx, yy - 10))
+          {
+              global.menuno = 10;
+              buffer = 0;
+          }
+          exit;
+      }
       var has_cell = (global.menuchoice[2] == 1);
       var opt_count = 4;
       if (has_cell)
@@ -65,12 +74,12 @@ gml_Object_obj_overworldcontroller_Draw_0:
       ossafe_fill_rectangle(19 + xx, 77 + yy, 83 + xx, 144 + yy);
     code: |-
       if (global.menuno == 10)
-          ossafe_fill_rectangle(94 + xx, 16 + yy, 304 + xx, 178 + yy);
+          ossafe_fill_rectangle(94 + xx, 16 + yy, 304 + xx, 184 + yy);
       draw_set_color(c_black);
       ossafe_fill_rectangle(19 + xx, 19 + moveyy, 83 + xx, 67 + moveyy);
       ossafe_fill_rectangle(19 + xx, 77 + yy, 83 + xx, 85 + (opt_count * 15) + yy);
       if (global.menuno == 10)
-          ossafe_fill_rectangle(97 + xx, 19 + yy, 301 + xx, 175 + yy);
+          ossafe_fill_rectangle(97 + xx, 19 + yy, 301 + xx, 181 + yy);
   - type: findreplacetrim
     find: |-
       if (global.item[0] == 0)
@@ -158,23 +167,28 @@ gml_Object_obj_overworldcontroller_Draw_0:
           if (global.mod_sprint_enabled) draw_text(216 + xx, 110 + yy, "< ON >");
           else draw_text(216 + xx, 110 + yy, "< OFF >");
 
+          if (global.mod_cfg_cursor == 3) draw_set_color(c_yellow); else draw_set_color(c_white);
+          draw_text(124 + xx, 132 + yy, "CONTROLS");
+          draw_text(216 + xx, 132 + yy, "REMAP");
+
           draw_set_color(c_ltgray);
-          scr_drawtext_icons(124 + xx, 148 + yy, "\*X Back");
+          scr_drawtext_icons(124 + xx, 156 + yy, "\*X Back");
           draw_set_color(c_white);
 
           var cy_off = 46;
           if (global.mod_cfg_cursor == 1) cy_off = 88;
           if (global.mod_cfg_cursor == 2) cy_off = 110;
+          if (global.mod_cfg_cursor == 3) cy_off = 132;
           draw_sprite(spr_heartsmall, 0, 108 + xx, cy_off + 4 + yy);
 
           if (keyboard_check_pressed(vk_down))
           {
-              global.mod_cfg_cursor = (global.mod_cfg_cursor + 1) % 3;
+              global.mod_cfg_cursor = (global.mod_cfg_cursor + 1) % 4;
               snd_play(snd_squeak);
           }
           if (keyboard_check_pressed(vk_up))
           {
-              global.mod_cfg_cursor = (global.mod_cfg_cursor + 2) % 3;
+              global.mod_cfg_cursor = (global.mod_cfg_cursor + 3) % 4;
               snd_play(snd_squeak);
           }
           if (global.mod_cfg_cursor == 0)
@@ -213,6 +227,19 @@ gml_Object_obj_overworldcontroller_Draw_0:
                   mod_prompts_save();
                   snd_play(snd_select);
                   control_clear(0);
+              }
+          }
+          else if (global.mod_cfg_cursor == 3)
+          {
+              if (control_check_pressed(0))
+              {
+                  global.menuno = 12;
+                  global.mod_map_cursor = 0;
+                  global.mod_map_listening = 0;
+                  global.mod_map_cooldown = 0;
+                  snd_play(snd_select);
+                  control_clear(0);
+                  exit;
               }
           }
           if (control_check_pressed(1))
