@@ -4,6 +4,7 @@ mod assets;
 mod gui;
 mod localize;
 mod patch;
+mod soundtrack;
 mod steam;
 
 use std::path::PathBuf;
@@ -34,6 +35,10 @@ struct Cli {
     /// Pre-fill or target an Undertale game directory (launches GUI when no subcommand is given)
     #[arg(long, global = true, value_name = "DIR")]
     game_dir: Option<PathBuf>,
+
+    /// Path to a FLAC/audio soundtrack album folder for music replacement
+    #[arg(long, global = true, visible_alias = "ost", value_name = "DIR")]
+    soundtrack: Option<PathBuf>,
 
     #[command(subcommand)]
     command: Option<Commands>,
@@ -72,12 +77,35 @@ enum Commands {
         #[arg(long, visible_alias = "loc", value_name = "FILE")]
         localization: Option<PathBuf>,
 
+        /// Ogg Vorbis encoding quality (0..10, default 9) when replacing soundtrack tracks
+        #[arg(
+            long,
+            default_value_t = crate::soundtrack::DEFAULT_VORBIS_QUALITY,
+            value_name = "0..10"
+        )]
+        audio_quality: u8,
+
         /// Keep AutoGameStart unchanged in GMLoader.ini instead of setting AutoGameStart=false
         #[arg(long)]
         keep_autogamestart: bool,
     },
 
-    /// Restore vanilla data.win from verified backup
+    /// Replace or restore Undertale's music tracks from a FLAC/audio soundtrack folder
+    ReplaceSoundtrack {
+        /// Ogg Vorbis encoding quality (0..10, default 9)
+        #[arg(
+            long,
+            default_value_t = crate::soundtrack::DEFAULT_VORBIS_QUALITY,
+            value_name = "0..10"
+        )]
+        quality: u8,
+
+        /// Restore original vanilla music files from soundtrack.vanilla.bak
+        #[arg(long)]
+        restore: bool,
+    },
+
+    /// Restore vanilla data.win and any replaced soundtrack tracks from verified backup
     Uninstall,
 
     /// Generate and round-trip verify a bsdiff patch from vanilla and patched data.win
@@ -119,7 +147,7 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
-        None => gui::run_gui(cli.game_dir),
+        None => gui::run_gui(cli.game_dir, cli.soundtrack),
         Some(Commands::Detect) => {
             let installs = detect_undertale_installs();
             if installs.is_empty() {
@@ -158,6 +186,14 @@ fn main() -> Result<()> {
             if let Some(loc) = &insp.installed_localization {
                 println!("Loc:      {loc}");
             }
+            if let Some(ost) = &insp.installed_soundtrack {
+                println!(
+                    "OST:      {} ({} tracks, Mad Mew Mew: {})",
+                    ost.album_name,
+                    ost.replaced_count,
+                    if ost.has_mewmew { "yes" } else { "fallback" }
+                );
+            }
             println!("GMLoader: {} (mods/: {})", insp.has_gmloader_exe, insp.has_mods_dir);
             if let Some(val) = &insp.gmloader_ini_autogamestart {
                 println!("AutoGameStart={val}");
@@ -176,28 +212,25 @@ fn main() -> Result<()> {
             gmloader_zip,
             force,
             localization,
+            audio_quality,
             keep_autogamestart,
         }) => {
             let game_dir = resolve_target_game_dir(cli.game_dir)?;
             let mut log = |msg: &str| println!("{msg}");
 
-            match mode {
+            let mut insp = match mode {
                 CliInstallMode::Direct => {
                     let (payload, resolved_manifest) =
                         resolve_patch(patch.as_deref(), manifest.as_deref())?;
                     println!("Loaded {} ({} bytes).", payload.source_label, payload.bytes.len());
-                    let insp = install_direct_patch(
+                    install_direct_patch(
                         &game_dir,
                         &payload.bytes,
                         &resolved_manifest,
                         localization.as_deref(),
                         force,
                         &mut log,
-                    )?;
-                    println!("Final state: {}", insp.state.label());
-                    if let Some(loc) = &insp.installed_localization {
-                        println!("Localization: {loc}");
-                    }
+                    )?
                 }
                 CliInstallMode::Gmloader => {
                     if localization.is_some() {
@@ -206,16 +239,64 @@ fn main() -> Result<()> {
                     let payload = resolve_gmloader_zip(gmloader_zip.as_deref())?;
                     println!("Loaded {} ({} bytes).", payload.source_label, payload.bytes.len());
                     let base_manifest = load_default_manifest();
-                    let insp = install_gmloader_overlay(
+                    install_gmloader_overlay(
                         &game_dir,
                         &payload.bytes,
                         &base_manifest,
                         !keep_autogamestart,
                         &mut log,
-                    )?;
-                    println!("Final state: {}", insp.state.label());
+                    )?
                 }
+            };
+            if let Some(ost_dir) = cli.soundtrack.as_deref() {
+                let meta = soundtrack::install_soundtrack(
+                    &game_dir,
+                    ost_dir,
+                    audio_quality.min(10),
+                    &mut log,
+                )?;
+                insp.installed_soundtrack = Some(meta);
             }
+            println!("Final state: {}", insp.state.label());
+            if let Some(loc) = &insp.installed_localization {
+                println!("Localization: {loc}");
+            }
+            if let Some(ost) = &insp.installed_soundtrack {
+                println!(
+                    "Soundtrack: {} ({} tracks, Mad Mew Mew: {})",
+                    ost.album_name,
+                    ost.replaced_count,
+                    if ost.has_mewmew { "yes" } else { "fallback" }
+                );
+            }
+            Ok(())
+        }
+        Some(Commands::ReplaceSoundtrack { quality, restore }) => {
+            let game_dir = resolve_target_game_dir(cli.game_dir)?;
+            let mut log = |msg: &str| println!("{msg}");
+            if restore {
+                let count = soundtrack::restore_soundtrack(&game_dir, &mut log)?;
+                if count == 0 {
+                    println!("No soundtrack backup found in {}.", game_dir.display());
+                }
+                return Ok(());
+            }
+            let ost_dir = match cli.soundtrack {
+                Some(dir) => dir,
+                None => soundtrack::detect_soundtrack_dirs(Some(&game_dir))
+                    .into_iter()
+                    .next()
+                    .context(
+                        "No Undertale soundtrack folder found automatically. Pass --soundtrack <DIR>.",
+                    )?,
+            };
+            let meta = soundtrack::install_soundtrack(&game_dir, &ost_dir, quality.min(10), &mut log)?;
+            println!(
+                "Replaced {} tracks from {} (Mad Mew Mew: {}).",
+                meta.replaced_count,
+                meta.album_name,
+                if meta.has_mewmew { "yes" } else { "fallback" }
+            );
             Ok(())
         }
         Some(Commands::Uninstall) => {

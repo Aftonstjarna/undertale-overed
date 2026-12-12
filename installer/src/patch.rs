@@ -83,6 +83,7 @@ pub struct InstallInspection {
     pub data_win_size: Option<u64>,
     pub backup_path: Option<PathBuf>,
     pub installed_localization: Option<String>,
+    pub installed_soundtrack: Option<crate::soundtrack::SoundtrackMeta>,
     pub has_gmloader_exe: bool,
     pub has_mods_dir: bool,
     pub gmloader_ini_autogamestart: Option<String>,
@@ -165,6 +166,8 @@ pub fn inspect_install_state(
     let has_mods_dir = game_dir.join("mods").is_dir();
     let gmloader_ini_autogamestart = read_autogamestart_setting(game_dir);
 
+    let installed_soundtrack = crate::soundtrack::read_soundtrack_meta(game_dir);
+
     if !data_win.is_file() {
         let state = if game_dir.join("assets").join("game.unx").is_file()
             || game_dir.join("runner").is_file()
@@ -180,6 +183,7 @@ pub fn inspect_install_state(
             data_win_size: None,
             backup_path: find_verified_backup(game_dir, &manifest.vanilla_sha256),
             installed_localization: None,
+            installed_soundtrack,
             has_gmloader_exe,
             has_mods_dir,
             gmloader_ini_autogamestart,
@@ -221,6 +225,7 @@ pub fn inspect_install_state(
         data_win_size: Some(size),
         backup_path,
         installed_localization,
+        installed_soundtrack,
         has_gmloader_exe,
         has_mods_dir,
         gmloader_ini_autogamestart,
@@ -487,39 +492,54 @@ pub fn uninstall_mod(
     log: &mut dyn FnMut(&str),
 ) -> Result<InstallInspection> {
     let data_win = game_dir.join("data.win");
-    let backup = find_verified_backup(game_dir, &manifest.vanilla_sha256).with_context(|| {
-        format!(
-            "No verified vanilla v1.08 backup ({INSTALLER_BACKUP_NAME} or {GMLOADER_BACKUP_NAME}) found in {}. Use Steam's Verify integrity of game files to restore vanilla.",
+    let backup = find_verified_backup(game_dir, &manifest.vanilla_sha256);
+    let has_soundtrack_bak = game_dir
+        .join(crate::soundtrack::SOUNDTRACK_BACKUP_DIR)
+        .is_dir();
+
+    if backup.is_none() && !has_soundtrack_bak {
+        bail!(
+            "No verified vanilla v1.08 backup ({INSTALLER_BACKUP_NAME} or {GMLOADER_BACKUP_NAME}) or soundtrack backup found in {}. Use Steam's Verify integrity of game files to restore vanilla.",
             game_dir.display()
-        )
-    })?;
-
-    log(&format!("Restoring vanilla data.win from {}...", backup.display()));
-    let tmp_restore = game_dir.join("data.win.restore.tmp");
-    fs::copy(&backup, &tmp_restore)
-        .with_context(|| format!("Failed copying backup from {}", backup.display()))?;
-    {
-        let f = File::open(&tmp_restore)?;
-        f.sync_all()?;
+        );
     }
 
-    atomic_replace_file(&tmp_restore, &data_win)?;
+    if let Some(backup) = backup {
+        log(&format!(
+            "Restoring vanilla data.win from {}...",
+            backup.display()
+        ));
+        let tmp_restore = game_dir.join("data.win.restore.tmp");
+        fs::copy(&backup, &tmp_restore)
+            .with_context(|| format!("Failed copying backup from {}", backup.display()))?;
+        {
+            let f = File::open(&tmp_restore)?;
+            f.sync_all()?;
+        }
 
-    let (restored_hash, _) = sha256_file(&data_win)?;
-    if !restored_hash.eq_ignore_ascii_case(&manifest.vanilla_sha256) {
-        bail!("Restored data.win failed vanilla SHA-256 verification");
+        atomic_replace_file(&tmp_restore, &data_win)?;
+
+        let (restored_hash, _) = sha256_file(&data_win)?;
+        if !restored_hash.eq_ignore_ascii_case(&manifest.vanilla_sha256) {
+            bail!("Restored data.win failed vanilla SHA-256 verification");
+        }
+
+        let installer_backup = game_dir.join(INSTALLER_BACKUP_NAME);
+        if backup == installer_backup {
+            let _ = fs::remove_file(&installer_backup);
+            log("Removed installer backup data.win.vanilla.bak.");
+        }
+        remove_install_meta(game_dir);
+
+        log(&format!(
+            "Restored vanilla data.win cleanly (SHA-256: {restored_hash})."
+        ));
     }
 
-    let installer_backup = game_dir.join(INSTALLER_BACKUP_NAME);
-    if backup == installer_backup {
-        let _ = fs::remove_file(&installer_backup);
-        log("Removed installer backup data.win.vanilla.bak.");
+    if has_soundtrack_bak {
+        crate::soundtrack::restore_soundtrack(game_dir, log)?;
     }
-    remove_install_meta(game_dir);
 
-    log(&format!(
-        "Restored vanilla data.win cleanly (SHA-256: {restored_hash})."
-    ));
     inspect_install_state(game_dir, manifest)
 }
 

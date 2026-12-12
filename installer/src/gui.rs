@@ -61,6 +61,7 @@ enum UiEvent {
     PickedPatchFile(Option<PathBuf>),
     PickedZipFile(Option<PathBuf>),
     PickedLocalizationFile(Option<PathBuf>),
+    PickedSoundtrackDir(Option<PathBuf>),
 }
 
 pub fn build_taste_fonts() -> FontDefinitions {
@@ -414,6 +415,8 @@ pub struct InstallerApp {
     custom_patch_path: Option<PathBuf>,
     custom_zip_path: Option<PathBuf>,
     localization_path: Option<PathBuf>,
+    soundtrack_dir: Option<PathBuf>,
+    soundtrack_preview: Option<String>,
     inspection: Option<InstallInspection>,
     last_error: Option<String>,
     logs: Vec<String>,
@@ -422,8 +425,24 @@ pub struct InstallerApp {
     rx: Option<Receiver<UiEvent>>,
 }
 
+fn summarize_soundtrack_dir(dir: &PathBuf) -> Result<String, String> {
+    crate::soundtrack::inspect_soundtrack_dir(dir)
+        .map(|plan| {
+            let mew_note = if plan.has_mewmew {
+                "includes Mad Mew Mew"
+            } else {
+                "Mad Mew Mew not in album; using fallback"
+            };
+            format!(
+                "Matched {} tracks from {} ({mew_note}).",
+                plan.matched_game_tracks, plan.album_name
+            )
+        })
+        .map_err(|e| format!("{e:#}"))
+}
+
 impl InstallerApp {
-    pub fn new(initial_game_dir: Option<PathBuf>) -> Self {
+    pub fn new(initial_game_dir: Option<PathBuf>, initial_soundtrack_dir: Option<PathBuf>) -> Self {
         let detected = detect_undertale_installs();
         let game_dir_text = initial_game_dir
             .or_else(|| detected.first().map(|d| d.path.clone()))
@@ -441,6 +460,24 @@ impl InstallerApp {
             ));
         }
 
+        let mut soundtrack_preview = None;
+        let mut last_error = None;
+        let soundtrack_dir = if let Some(dir) = initial_soundtrack_dir {
+            match summarize_soundtrack_dir(&dir) {
+                Ok(summary) => {
+                    logs.push(summary.clone());
+                    soundtrack_preview = Some(summary);
+                    Some(dir)
+                }
+                Err(err) => {
+                    last_error = Some(err);
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
         let mut app = Self {
             detected,
             selected_detected_idx: 0,
@@ -451,8 +488,10 @@ impl InstallerApp {
             custom_patch_path: None,
             custom_zip_path: None,
             localization_path: None,
+            soundtrack_dir,
+            soundtrack_preview,
             inspection: None,
-            last_error: None,
+            last_error,
             logs,
             manifest,
             busy: false,
@@ -530,6 +569,7 @@ impl InstallerApp {
         let custom_patch = self.custom_patch_path.clone();
         let custom_zip = self.custom_zip_path.clone();
         let localization = self.localization_path.clone();
+        let soundtrack = self.soundtrack_dir.clone();
         let default_manifest = self.manifest.clone();
 
         let (tx, rx) = mpsc::channel();
@@ -544,9 +584,11 @@ impl InstallerApp {
                 ctx_clone.request_repaint();
             };
 
+            let mut used_manifest = default_manifest.clone();
             let res: Result<InstallInspection> = match mode {
                 InstallMode::DirectPatch => {
                     resolve_patch(custom_patch.as_deref(), None).and_then(|(payload, manifest)| {
+                        used_manifest = manifest.clone();
                         log(&format!("Using {}.", payload.source_label));
                         install_direct_patch(
                             &game_dir,
@@ -571,6 +613,20 @@ impl InstallerApp {
                     })
                 }
             };
+
+            let res = res.and_then(|insp| {
+                if let Some(ost_dir) = &soundtrack {
+                    crate::soundtrack::install_soundtrack(
+                        &game_dir,
+                        ost_dir,
+                        crate::soundtrack::DEFAULT_VORBIS_QUALITY,
+                        &mut log,
+                    )?;
+                    inspect_install_state(&game_dir, &used_manifest)
+                } else {
+                    Ok(insp)
+                }
+            });
 
             let _ = tx.send(UiEvent::ActionDone(res.map_err(|e| format!("{e:#}"))));
             ctx_clone.request_repaint();
@@ -669,6 +725,66 @@ impl InstallerApp {
         });
     }
 
+    fn trigger_pick_soundtrack(&mut self, ctx: &egui::Context) {
+        let start_dir = self
+            .soundtrack_dir
+            .clone()
+            .or_else(|| {
+                crate::soundtrack::detect_soundtrack_dirs(Some(&self.current_game_dir()))
+                    .into_iter()
+                    .next()
+            })
+            .or_else(dirs::audio_dir);
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        self.busy = true;
+        let ctx_clone = ctx.clone();
+
+        thread::spawn(move || {
+            let mut dialog = rfd::FileDialog::new().set_title("Select Soundtrack Folder (FLAC / OST)");
+            if let Some(dir) = start_dir.filter(|d| d.is_dir()) {
+                dialog = dialog.set_directory(&dir);
+            }
+            let picked = dialog.pick_folder();
+            let _ = tx.send(UiEvent::PickedSoundtrackDir(picked));
+            ctx_clone.request_repaint();
+        });
+    }
+
+    fn trigger_soundtrack_only(&mut self, ctx: &egui::Context) {
+        let game_dir = self.current_game_dir();
+        if game_dir.as_os_str().is_empty() {
+            self.last_error = Some("Select an Undertale folder first.".to_string());
+            return;
+        }
+        let Some(ost_dir) = self.soundtrack_dir.clone() else {
+            self.last_error = Some("Select a soundtrack album folder first.".to_string());
+            return;
+        };
+        let manifest = self.manifest.clone();
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        self.busy = true;
+        self.last_error = None;
+        let ctx_clone = ctx.clone();
+
+        thread::spawn(move || {
+            let mut log = |msg: &str| {
+                let _ = tx.send(UiEvent::Log(msg.to_string()));
+                ctx_clone.request_repaint();
+            };
+            let res = crate::soundtrack::install_soundtrack(
+                &game_dir,
+                &ost_dir,
+                crate::soundtrack::DEFAULT_VORBIS_QUALITY,
+                &mut log,
+            )
+            .and_then(|_| inspect_install_state(&game_dir, &manifest));
+            let _ = tx.send(UiEvent::ActionDone(res.map_err(|e| format!("{e:#}"))));
+            ctx_clone.request_repaint();
+        });
+    }
+
     fn poll_worker(&mut self, ctx: &egui::Context) {
         let mut events = Vec::new();
         if let Some(rx) = &self.rx {
@@ -748,6 +864,23 @@ impl InstallerApp {
                                 let msg = format!("{err:#}");
                                 self.logs.push(format!("Localization error: {msg}"));
                                 self.last_error = Some(msg);
+                            }
+                        }
+                    }
+                }
+                UiEvent::PickedSoundtrackDir(opt) => {
+                    finish_worker = true;
+                    if let Some(path) = opt {
+                        match summarize_soundtrack_dir(&path) {
+                            Ok(summary) => {
+                                self.logs.push(summary.clone());
+                                self.soundtrack_preview = Some(summary);
+                                self.soundtrack_dir = Some(path);
+                                self.last_error = None;
+                            }
+                            Err(err) => {
+                                self.logs.push(format!("Soundtrack error: {err}"));
+                                self.last_error = Some(err);
                             }
                         }
                     }
@@ -1057,6 +1190,16 @@ impl eframe::App for InstallerApp {
                                                     .color(TASTE_OK),
                                                 );
                                             }
+                                            if let Some(ost) = &insp.installed_soundtrack {
+                                                ui.label(
+                                                    egui::RichText::new(format!(
+                                                        "· OST {} ({})",
+                                                        ost.album_name, ost.replaced_count
+                                                    ))
+                                                    .font(font_micro(10.0))
+                                                    .color(TASTE_ACCENT),
+                                                );
+                                            }
                                         });
 
                                         ui.add(
@@ -1231,6 +1374,68 @@ impl eframe::App for InstallerApp {
                             }
                         }
 
+                        // Optional FLAC/audio soundtrack album row (supported in both install modes)
+                        let ost_display = self
+                            .soundtrack_dir
+                            .as_ref()
+                            .and_then(|p| p.file_name().and_then(|n| n.to_str()))
+                            .map(str::to_string)
+                            .unwrap_or_else(|| "None (Keep Original Music)".to_string());
+
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(row_w, 30.0),
+                            Layout::right_to_left(Align::Center),
+                            |ui| {
+                                if self.soundtrack_dir.is_some()
+                                    && ui.add_enabled(!self.busy, egui::Button::new("Clear")).clicked()
+                                {
+                                    self.soundtrack_dir = None;
+                                    self.soundtrack_preview = None;
+                                }
+                                if ui
+                                    .add_enabled(!self.busy, egui::Button::new("Choose..."))
+                                    .clicked()
+                                {
+                                    self.trigger_pick_soundtrack(ctx);
+                                }
+                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                    ui.label(
+                                        egui::RichText::new("OST:")
+                                            .font(font_micro(10.0))
+                                            .color(TASTE_INK_SOFT),
+                                    );
+                                    let ost_color = if self.soundtrack_dir.is_some() {
+                                        TASTE_ACCENT
+                                    } else {
+                                        TASTE_INK_SOFT
+                                    };
+                                    let mut lbl = ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(&ost_display)
+                                                .font(font_pixel(14.0))
+                                                .color(ost_color),
+                                        )
+                                        .truncate(),
+                                    );
+                                    if let Some(p) = &self.soundtrack_dir {
+                                        lbl = lbl.on_hover_text(p.display().to_string());
+                                    }
+                                    let _ = lbl;
+                                });
+                            },
+                        );
+
+                        if let Some(summary) = &self.soundtrack_preview {
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(format!("* {summary}"))
+                                        .font(font_pixel(13.0))
+                                        .color(TASTE_ACCENT),
+                                )
+                                .wrap(),
+                            );
+                        }
+
                         if let Some(hint) = &payload_hint {
                             ui.add(
                                 egui::Label::new(
@@ -1340,7 +1545,13 @@ impl eframe::App for InstallerApp {
                             && self
                                 .inspection
                                 .as_ref()
-                                .is_some_and(|i| i.backup_path.is_some());
+                                .is_some_and(|i| {
+                                    i.backup_path.is_some() || i.installed_soundtrack.is_some()
+                                });
+
+                        let can_replace_music = !self.busy
+                            && self.soundtrack_dir.is_some()
+                            && !self.game_dir_text.trim().is_empty();
 
                         let install_label = match (
                             self.mode,
@@ -1369,6 +1580,12 @@ impl eframe::App for InstallerApp {
                                     self.force_reinstall = true;
                                 }
                                 self.trigger_install(ctx);
+                            }
+
+                            if self.soundtrack_dir.is_some()
+                                && secondary_button(ui, "Replace Music", can_replace_music).clicked()
+                            {
+                                self.trigger_soundtrack_only(ctx);
                             }
 
                             if secondary_button(ui, "Restore Vanilla", can_uninstall).clicked() {
@@ -1445,10 +1662,13 @@ impl eframe::App for InstallerApp {
     }
 }
 
-pub fn run_gui(initial_game_dir: Option<PathBuf>) -> Result<()> {
+pub fn run_gui(
+    initial_game_dir: Option<PathBuf>,
+    initial_soundtrack_dir: Option<PathBuf>,
+) -> Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([660.0, 600.0])
+            .with_inner_size([660.0, 620.0])
             .with_min_inner_size([460.0, 420.0])
             .with_icon(Arc::new(make_heart_window_icon()))
             .with_title("Undertale QoL Mod Installer"),
@@ -1460,7 +1680,10 @@ pub fn run_gui(initial_game_dir: Option<PathBuf>) -> Result<()> {
         options,
         Box::new(move |cc| {
             configure_taste_style(&cc.egui_ctx);
-            Ok(Box::new(InstallerApp::new(initial_game_dir)))
+            Ok(Box::new(InstallerApp::new(
+                initial_game_dir,
+                initial_soundtrack_dir,
+            )))
         }),
     )
     .map_err(|e| anyhow::anyhow!("Failed to launch GUI window: {e}"))
