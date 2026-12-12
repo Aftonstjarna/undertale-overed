@@ -329,15 +329,65 @@ def package_dist() -> Path:
     return out_zip
 
 
+def build_installer() -> Path:
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+    installer_dir = REPO_ROOT / "installer"
+    exe_name = "undertale-qol-installer.exe" if sys.platform == "win32" else "undertale-qol-installer"
+    bin_path = installer_dir / "target" / "release" / exe_name
+
+    subprocess.run(
+        ["cargo", "build", "--release", "--locked"],
+        cwd=str(installer_dir),
+        check=True,
+    )
+
+    patch_path = DIST_DIR / "undertale-qol-v1.08.bsdiff"
+    manifest_path = DIST_DIR / "patch-manifest.json"
+    patched_data = VERIFY_ENV / "data.win"
+    subprocess.run(
+        [
+            str(bin_path),
+            "generate-patch",
+            "--vanilla",
+            str(VANILLA_DATA_WIN),
+            "--patched",
+            str(patched_data),
+            "--output",
+            str(patch_path),
+            "--manifest",
+            str(manifest_path),
+        ],
+        check=True,
+    )
+
+    subprocess.run(
+        ["cargo", "build", "--release", "--locked"],
+        cwd=str(installer_dir),
+        check=True,
+    )
+
+    out_bin = DIST_DIR / bin_path.name
+    shutil.copy2(bin_path, out_bin)
+    print(f"7. Built self-contained Rust installer: {out_bin}")
+    return out_bin
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build and verify Undertale QoL GMLoader mod in isolation.")
     parser.add_argument("--package", action="store_true", help="Create dist/undertale-qol-gmloader.zip")
+    parser.add_argument(
+        "--build-installer",
+        action="store_true",
+        help="Generate bsdiff patch/manifest and build self-contained dist/undertale-qol-installer (implies --package)",
+    )
     args = parser.parse_args()
 
     build_mod()
     verify_patched_data()
-    if args.package:
+    if args.package or args.build_installer:
         package_dist()
+    if args.build_installer:
+        build_installer()
     print("ALL CHECKS PASSED.")
 
 
