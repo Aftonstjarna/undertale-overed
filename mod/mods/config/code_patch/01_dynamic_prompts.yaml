@@ -1,0 +1,489 @@
+gml_Object_obj_time_Create_0:
+  - type: append
+    code: |-
+      mod_prompts_init();
+
+gml_Object_obj_time_Step_1:
+  - type: findreplace
+    find: |-
+      control_update();
+      if (j_ch > 0)
+      {
+          j_fr_p = j_fr;
+          j_fl_p = j_fl;
+          j_fu_p = j_fu;
+          j_fd_p = j_fd;
+          j_fr = 0;
+          j_fl = 0;
+          j_fu = 0;
+          j_fd = 0;
+          if (global.osflavor >= 4)
+          {
+              if (gamepad_button_check(j_ch - 1, gp_padu) || gamepad_button_check(j_ch - 1, gp_padd) || gamepad_button_check(j_ch - 1, gp_padl) || gamepad_button_check(j_ch - 1, gp_padr))
+              {
+                  j_fu = gamepad_button_check(j_ch - 1, gp_padu);
+                  j_fd = gamepad_button_check(j_ch - 1, gp_padd);
+                  j_fl = gamepad_button_check(j_ch - 1, gp_padl);
+                  j_fr = gamepad_button_check(j_ch - 1, gp_padr);
+              }
+              else if (global.joy_dir != 2)
+              {
+                  var j_xpos = gamepad_axis_value(j_ch - 1, gp_axislh);
+                  var j_ypos = gamepad_axis_value(j_ch - 1, gp_axislv);
+    code: |-
+      mod_prompts_update();
+      control_update();
+      if (j_ch > 0 || global.mod_gp_slot >= 0)
+      {
+          j_fr_p = j_fr;
+          j_fl_p = j_fl;
+          j_fu_p = j_fu;
+          j_fd_p = j_fd;
+          j_fr = 0;
+          j_fl = 0;
+          j_fu = 0;
+          j_fd = 0;
+          if (global.osflavor >= 4 || global.mod_gp_slot >= 0)
+          {
+              var gp_idx = j_ch - 1;
+              if (global.osflavor < 4)
+              {
+                  gp_idx = global.mod_gp_slot;
+              }
+              if (gamepad_button_check(gp_idx, gp_padu) || gamepad_button_check(gp_idx, gp_padd) || gamepad_button_check(gp_idx, gp_padl) || gamepad_button_check(gp_idx, gp_padr))
+              {
+                  j_fu = gamepad_button_check(gp_idx, gp_padu);
+                  j_fd = gamepad_button_check(gp_idx, gp_padd);
+                  j_fl = gamepad_button_check(gp_idx, gp_padl);
+                  j_fr = gamepad_button_check(gp_idx, gp_padr);
+              }
+              else if (global.joy_dir != 2)
+              {
+                  var j_xpos = gamepad_axis_value(gp_idx, gp_axislh);
+                  var j_ypos = gamepad_axis_value(gp_idx, gp_axislv);
+
+gml_Script_control_update:
+  - type: findreplace
+    find: |-
+      var new_state = keyboard_check(ord("Z")) || keyboard_check(vk_enter);
+      if (global.osflavor >= 4)
+      {
+          new_state = new_state || gamepad_button_check(0, global.button0);
+      }
+      else if (obj_time.j_ch > 0)
+      {
+          new_state = new_state || joystick_check_button(obj_time.j_ch, global.button0);
+      }
+      global.control_new_state[0] = new_state;
+      new_state = keyboard_check(ord("X")) || keyboard_check(vk_shift);
+      if (global.osflavor >= 4)
+      {
+          new_state = new_state || gamepad_button_check(0, global.button1);
+      }
+      else if (obj_time.j_ch > 0)
+      {
+          new_state = new_state || joystick_check_button(obj_time.j_ch, global.button1);
+      }
+      global.control_new_state[1] = new_state;
+      new_state = keyboard_check(ord("C")) || keyboard_check(vk_control);
+      if (global.osflavor >= 4)
+      {
+          new_state = new_state || gamepad_button_check(0, global.button2);
+      }
+      else if (obj_time.j_ch > 0)
+      {
+          new_state = new_state || joystick_check_button(obj_time.j_ch, global.button2);
+      }
+    code: |-
+      var new_state = keyboard_check(ord("Z")) || keyboard_check(vk_enter);
+      if (global.osflavor >= 4)
+      {
+          new_state = new_state || gamepad_button_check(0, global.button0);
+      }
+      else if (global.mod_gp_slot >= 0)
+      {
+          new_state = new_state || gamepad_button_check(global.mod_gp_slot, global.mod_gp_b0);
+      }
+      else if (obj_time.j_ch > 0)
+      {
+          new_state = new_state || joystick_check_button(obj_time.j_ch, global.button0);
+      }
+      global.control_new_state[0] = new_state;
+      new_state = keyboard_check(ord("X")) || keyboard_check(vk_shift);
+      if (global.osflavor >= 4)
+      {
+          new_state = new_state || gamepad_button_check(0, global.button1);
+      }
+      else if (global.mod_gp_slot >= 0)
+      {
+          new_state = new_state || gamepad_button_check(global.mod_gp_slot, global.mod_gp_b1);
+      }
+      else if (obj_time.j_ch > 0)
+      {
+          new_state = new_state || joystick_check_button(obj_time.j_ch, global.button1);
+      }
+      global.control_new_state[1] = new_state;
+      new_state = keyboard_check(ord("C")) || keyboard_check(vk_control);
+      if (global.osflavor >= 4)
+      {
+          new_state = new_state || gamepad_button_check(0, global.button2);
+      }
+      else if (global.mod_gp_slot >= 0)
+      {
+          new_state = new_state || gamepad_button_check(global.mod_gp_slot, global.mod_gp_b2);
+      }
+      else if (obj_time.j_ch > 0)
+      {
+          new_state = new_state || joystick_check_button(obj_time.j_ch, global.button2);
+      }
+
+gml_Object_obj_titleimage_Draw_0:
+  - type: findreplace
+    find: |-
+          if (global.osflavor == 4)
+          {
+              var scale = 1;
+              if (os_type == os_psvita)
+              {
+                  scale = 2;
+              }
+              scr_drawtext_centered_scaled(160, 180, scr_gettext("title_press_button_console"), scale, scale);
+          }
+          else
+          {
+              draw_text(120, 180, scr_gettext("title_press_button_pc"));
+          }
+      }
+      if (global.osflavor >= 4)
+      {
+          proceed = gamepad_button_check_any(0);
+      }
+      else
+      {
+          proceed = control_check_pressed(0);
+      }
+    code: |-
+          if (mod_prompts_effective_style() > 0)
+          {
+              var scale = 1;
+              if (os_type == os_psvita)
+              {
+                  scale = 2;
+              }
+              scr_drawtext_centered_scaled(160, 180, scr_gettext("title_press_button_console"), scale, scale);
+          }
+          else
+          {
+              draw_text(120, 180, scr_gettext("title_press_button_pc"));
+          }
+      }
+      if (global.osflavor >= 4)
+      {
+          proceed = gamepad_button_check_any(0);
+      }
+      else if (global.mod_gp_slot >= 0)
+      {
+          proceed = control_check_pressed(0) || gamepad_button_check_any(global.mod_gp_slot);
+      }
+      else
+      {
+          proceed = control_check_pressed(0);
+      }
+
+gml_Script_scr_namingscreen:
+  - type: findreplace
+    find: |-
+              if (global.osflavor >= 4)
+              {
+                  scr_drawtext_icons(85, 50, "\*Z");
+                  draw_text(115, 50, scr_gettext("instructions_confirm_label"));
+                  scr_drawtext_icons(85, 70, "\*X");
+                  draw_text(115, 70, scr_gettext("instructions_cancel_label"));
+                  scr_drawtext_icons(85, 90, "\*C");
+                  draw_text(115, 90, scr_gettext("instructions_menu_label"));
+                  draw_text(86, 130, scr_gettext("instructions_hp0"));
+              }
+    code: |-
+              if (mod_prompts_effective_style() > 0)
+              {
+                  scr_drawtext_icons(85, 50, "\*Z");
+                  draw_text(115, 50, scr_gettext("instructions_confirm_label"));
+                  scr_drawtext_icons(85, 70, "\*X");
+                  draw_text(115, 70, scr_gettext("instructions_cancel_label") + " (Hold: Sprint)");
+                  scr_drawtext_icons(85, 90, "\*C");
+                  draw_text(115, 90, scr_gettext("instructions_menu_label"));
+                  draw_text(86, 130, scr_gettext("instructions_hp0"));
+              }
+  - type: findreplace
+    find: |-
+              var yy = 160;
+              if (global.osflavor <= 2)
+              {
+                  yy += 12;
+              }
+    code: |-
+              var yy = 160;
+              if (mod_prompts_effective_style() == 0)
+              {
+                  yy += 12;
+              }
+
+gml_Object_obj_pressZ_Draw_0:
+  - type: findreplace
+    find: |-
+      if (global.osflavor >= 4)
+    code: |-
+      if (mod_prompts_effective_style() > 0)
+
+gml_Object_obj_controlspear_Draw_0:
+  - type: findreplace
+    find: |-
+          if (global.osflavor >= 4)
+    code: |-
+          if (mod_prompts_effective_style() > 0)
+
+gml_Object_obj_papdate_Step_0:
+  - type: findreplace
+    find: |-
+          if (global.osflavor <= 2)
+          {
+              if (global.flag[66] == 1)
+              {
+                  global.msg[4] = scr_gettext("obj_papdate_204");
+              }
+              else
+              {
+                  global.msg[4] = scr_gettext("obj_papdate_205");
+              }
+          }
+    code: |-
+          if (mod_prompts_effective_style() == 0)
+          {
+              if (global.flag[66] == 1)
+              {
+                  global.msg[4] = scr_gettext("obj_papdate_204");
+              }
+              else
+              {
+                  global.msg[4] = scr_gettext("obj_papdate_205");
+              }
+          }
+
+gml_Object_obj_smallfrog_Alarm_0:
+  - type: findreplace
+    find: |-
+          if (global.osflavor <= 2)
+          {
+              global.msg[0] = scr_gettext("obj_smallfrog_117");
+    code: |-
+          if (mod_prompts_effective_style() == 0)
+          {
+              global.msg[0] = scr_gettext("obj_smallfrog_117");
+
+gml_Object_obj_readable_room1_Alarm_0:
+  - type: findreplace
+    find: |-
+          if (global.osflavor >= 3)
+          {
+              global.msg[0] = scr_gettext("obj_readable_room1_69_console_1");
+    code: |-
+          if (mod_prompts_effective_style() > 0)
+          {
+              global.msg[0] = scr_gettext("obj_readable_room1_69_console_1");
+
+gml_Object_obj_piano_Draw_0:
+  - type: findreplace
+    find: |-
+      if (global.osflavor <= 2)
+      {
+          draw_sprite(scr_getsprite(spr_pxquit), 0, 44, 27);
+      }
+    code: |-
+      if (mod_prompts_effective_style() == 0)
+      {
+          draw_sprite(scr_getsprite(spr_pxquit), 0, 44, 27);
+      }
+      else
+      {
+          draw_set_color(c_white);
+          scr_setfont(fnt_maintext);
+          scr_drawtext_icons(44, 27, "\*X Quit");
+      }
+
+gml_Object_obj_paino_Draw_0:
+  - type: findreplace
+    find: |-
+          if (global.osflavor <= 2)
+          {
+              draw_sprite(scr_getsprite(spr_pxquit), 1, 44, 27);
+          }
+    code: |-
+          if (mod_prompts_effective_style() == 0)
+          {
+              draw_sprite(scr_getsprite(spr_pxquit), 1, 44, 27);
+          }
+          else
+          {
+              draw_set_color(c_white);
+              scr_setfont(fnt_maintext);
+              scr_drawtext_icons(44, 27, "\*X Quit");
+          }
+
+gml_Object_obj_settingsmenu_Step_0:
+  - type: findreplace
+    find: |-
+          ossafe_ini_close();
+          ossafe_savedata_save();
+    code: |-
+          ossafe_ini_close();
+          mod_prompts_save();
+          ossafe_savedata_save();
+
+gml_Object_obj_settingsmenu_Draw_0:
+  - type: findreplace
+    find: |-
+      var menu_max = 6;
+      if (global.osflavor <= 2)
+      {
+          menu_max = 2;
+          if (obj_time.j_ch == 0)
+          {
+              menu_max = 1;
+          }
+      }
+    code: |-
+      var has_pad = (obj_time.j_ch > 0 || global.mod_gp_slot >= 0);
+      var menu_max = 6;
+      if (global.osflavor <= 2)
+      {
+          menu_max = 4;
+          if (!has_pad)
+          {
+              menu_max = 3;
+          }
+      }
+  - type: findreplace
+    find: |-
+          if (menu == 1)
+          {
+              if ((global.osflavor <= 2 && menu_engage == 1) || keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right))
+              {
+                  if (global.language == "en")
+                  {
+                      global.language = "ja";
+                  }
+                  else
+                  {
+                      global.language = "en";
+                  }
+              }
+              menu_engage = 0;
+          }
+    code: |-
+          if (menu == 1)
+          {
+              if ((global.osflavor <= 2 && menu_engage == 1) || keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right))
+              {
+                  if (global.language == "en")
+                  {
+                      global.language = "ja";
+                  }
+                  else
+                  {
+                      global.language = "en";
+                  }
+              }
+              menu_engage = 0;
+          }
+          if (global.osflavor <= 2 && menu == 2)
+          {
+              if (menu_engage == 1 || keyboard_check_pressed(vk_right))
+              {
+                  global.mod_prompt_override = (global.mod_prompt_override + 1) % 7;
+                  mod_prompts_save();
+                  snd_play(snd_select);
+              }
+              else if (keyboard_check_pressed(vk_left))
+              {
+                  global.mod_prompt_override = (global.mod_prompt_override + 6) % 7;
+                  mod_prompts_save();
+                  snd_play(snd_select);
+              }
+              menu_engage = 0;
+          }
+          if (global.osflavor <= 2 && menu == 3)
+          {
+              if (menu_engage == 1 || keyboard_check_pressed(vk_left) || keyboard_check_pressed(vk_right))
+              {
+                  global.mod_sprint_enabled = !global.mod_sprint_enabled;
+                  mod_prompts_save();
+                  snd_play(snd_select);
+              }
+              menu_engage = 0;
+          }
+  - type: findreplace
+    find: |-
+      else if (obj_time.j_ch > 0)
+      {
+          if (menu != 2)
+          {
+              draw_set_color(c_white);
+          }
+          else
+          {
+              draw_set_color(c_yellow);
+          }
+          draw_text(20, 100, scr_gettext("settings_joyconfig"));
+      }
+    code: |-
+      else
+      {
+          if (menu != 2)
+          {
+              draw_set_color(c_white);
+          }
+          else
+          {
+              draw_set_color(c_yellow);
+          }
+          draw_text(20, 96, "PROMPTS");
+          draw_text(104, 96, "< " + mod_prompts_style_name(global.mod_prompt_override) + " >");
+          draw_set_color(c_ltgray);
+          scr_drawtext_icons(28, 114, "\*Z Confirm  \*X Cancel  \*C Menu");
+
+          if (menu != 3)
+          {
+              draw_set_color(c_white);
+          }
+          else
+          {
+              draw_set_color(c_yellow);
+          }
+          draw_text(20, 134, "SPRINT");
+          if (global.mod_sprint_enabled)
+          {
+              draw_text(104, 134, "< ON >");
+          }
+          else
+          {
+              draw_text(104, 134, "< OFF >");
+          }
+
+          if (has_pad)
+          {
+              if (menu != 4)
+              {
+                  draw_set_color(c_white);
+              }
+              else
+              {
+                  draw_set_color(c_yellow);
+              }
+              draw_text(20, 160, scr_gettext("settings_joyconfig"));
+          }
+      }
+  - type: findreplace
+    find: |-
+      if (global.osflavor <= 2 && menu == 2 && menu_engage == 1)
+    code: |-
+      if (global.osflavor <= 2 && menu == 4 && menu_engage == 1)
