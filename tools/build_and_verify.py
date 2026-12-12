@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""Isolated GMLoader build, decompilation verification, and mod packaging harness."""
+
+import argparse
+import os
+from pathlib import Path
+import pty
+import select
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import zipfile
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+GMLOADER_ZIP = Path("/home/afton/.dev/undertale/example mods/GMLoader-11-1-0-8-1747684356.zip")
+VANILLA_DATA_WIN = Path("/var/home/afton/.local/share/Steam/steamapps/common/Undertale/data.win")
+WINE64_BIN = Path("/var/home/afton/.local/share/Steam/steamapps/common/Proton 10.0/files/bin/wine64")
+
+BUILD_DIR = REPO_ROOT / "build"
+VERIFY_ENV = BUILD_DIR / "verify_env"
+WINEPREFIX = BUILD_DIR / "wineprefix"
+DIST_DIR = REPO_ROOT / "dist"
+
+
+def run_gmloader(env_dir: Path, timeout_s: int = 120) -> str:
+    env = os.environ.copy()
+    env["WINEPREFIX"] = str(WINEPREFIX)
+    env["WINEDEBUG"] = "-all"
+
+    master, slave = pty.openpty()
+    proc = subprocess.Popen(
+        [str(WINE64_BIN), "GMLoader.exe"],
+        cwd=str(env_dir),
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        env=env,
+        close_fds=True,
+    )
+    os.close(slave)
+
+    out = bytearray()
+    start = time.time()
+    sent_key = False
+    while proc.poll() is None:
+        r, _, _ = select.select([master], [], [], 0.25)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk:
+                    break
+                out.extend(chunk)
+                if b"Press any key" in out and not sent_key:
+                    os.write(master, b"\r\n")
+                    sent_key = True
+            except OSError:
+                break
+        if time.time() - start > timeout_s:
+            proc.kill()
+            raise TimeoutError(f"GMLoader timed out after {timeout_s}s")
+
+    os.close(master)
+    return out.decode(errors="replace")
+
+
+def write_ini(path: Path, *, check_hash: bool, compile_builtin: bool, compile_pre: bool, compile_gml: bool) -> None:
+    content = f"""AutoGameStart=false
+AutoDeleteBackup=false
+CheckHash={"true" if check_hash else "false"}
+GameExecutable=UNDERTALE.exe
+SupportedDataHash=2737258358963581699
+ProcessIsolatedMods=false
+ConvertMode=false
+ExportMode=false
+BackupData=backup.win
+GameData=data.win
+ModsDirectory=mods
+TexturesDirectory=mods\\textures
+BackgroundTextureDirectory=mods\\textures\\backgrounds
+NoStripTexturesDirectory=mods\\textures\\nostrip
+TexturesConfigDirectory=mods\\config\\textures_properties
+BackgroundsConfigDirectory=mods\\config\\textures_properties\\backgrounds
+AudioDirectory=mods\\audio
+AudioConfigDirectory=mods\\config\\audio_properties
+ShaderDirectory=mods\\shader
+ConfigDirectory=mods\\config
+GMLCodeDirectory=mods\\code
+GMLCodePatchDirectory=mods\\config\\code_patch
+CollisionDirectory=mods\\code\\collision
+ASMDirectory=mods\\code\\asm
+PrependGMLDirectory=mods\\code\\prependgml
+AppendGMLDirectory=mods\\code\\appendgml
+AppendGMLCollisionDirectory=mods\\code\\appendgml\\collision
+NewObjectDirectory=mods\\config\\new_object
+ExistingObjectDirectory=mods\\config\\existing_object
+RoomDirectory=mods\\room
+ImportPreCSX=mods\\csx\\pre
+ImportBuiltinCSX=mods\\csx\\builtin
+ImportPostCSX=mods\\csx\\post
+ImportAfterCSX=mods\\csx\\after
+CompilePreCSX={"true" if compile_pre else "false"}
+CompileBuiltinCSX={"true" if compile_builtin else "false"}
+CompilePostCSX=false
+CompileAfterCSX=false
+CompileGML={"true" if compile_gml else "false"}
+CompileASM=true
+DefaultSpriteX=0
+DefaultSpriteY=0
+DefaultSpriteSpeedType=0
+DefaultSpriteFrameSpeed=15
+DefaultSpriteBoundingBoxType=0
+DefaultSpriteBoundingBoxLeft=0
+DefaultSpriteBoundingBoxRight=0
+DefaultSpriteBoundingBoxBottom=0
+DefaultSpriteBoundingBoxTop=0
+DefaultSpriteSepMasksType=0
+DefaultSpriteTransparent=false
+DefaultSpriteSmooth=false
+DefaultSpritePreload=false
+DefaultSpriteSpecialVer=3
+"""
+    path.write_text(content, encoding="utf-8")
+
+
+def build_mod() -> None:
+    if VERIFY_ENV.exists():
+        shutil.rmtree(VERIFY_ENV)
+    VERIFY_ENV.mkdir(parents=True, exist_ok=True)
+    WINEPREFIX.mkdir(parents=True, exist_ok=True)
+
+    print("1. Extracting GMLoader into isolated build/verify_env...")
+    with zipfile.ZipFile(GMLOADER_ZIP, "r") as zf:
+        zf.extractall(VERIFY_ENV)
+
+    print("2. Copying vanilla Undertale v1.08 data.win...")
+    shutil.copy2(VANILLA_DATA_WIN, VERIFY_ENV / "data.win")
+    vanilla_size = VANILLA_DATA_WIN.stat().st_size
+
+    print("3. Installing mod/mods overlay...")
+    shutil.copytree(REPO_ROOT / "mod" / "mods", VERIFY_ENV / "mods", dirs_exist_ok=True)
+
+    write_ini(
+        VERIFY_ENV / "GMLoader.ini",
+        check_hash=True,
+        compile_builtin=True,
+        compile_pre=True,
+        compile_gml=True,
+    )
+
+    print("4. Running GMLoader compile pass under Proton Wine...")
+    run_gmloader(VERIFY_ENV, timeout_s=120)
+
+    log_path = VERIFY_ENV / "GMLoader.log"
+    log_text = log_path.read_bytes().decode("utf-8", errors="replace")
+    errors = [ln for ln in log_text.splitlines() if "[ERR]" in ln or "[WRN]" in ln or "Exception" in ln]
+    if errors:
+        print("GMLoader reported warnings/errors:")
+        for ln in errors[:30]:
+            print("  ", ln)
+        raise SystemExit(1)
+
+    patched_win = VERIFY_ENV / "data.win"
+    with patched_win.open("rb") as fh:
+        magic, _ = struct.unpack("<4sI", fh.read(8))
+    if magic != b"FORM":
+        raise SystemExit(f"Invalid patched data.win header: {magic!r}")
+
+    patched_size = patched_win.stat().st_size
+    if patched_size <= vanilla_size:
+        raise SystemExit(f"Patched data.win did not grow ({patched_size} <= {vanilla_size})")
+    print(f"   Compile succeeded cleanly (data.win {vanilla_size} -> {patched_size} bytes).")
+
+
+def verify_patched_data() -> None:
+    print("5. Running deep decompilation & asset verification pass...")
+    backup_win = VERIFY_ENV / "backup.win"
+    if backup_win.exists():
+        backup_win.unlink()
+
+    pre_dir = VERIFY_ENV / "mods" / "csx" / "pre"
+    pre_dir.mkdir(parents=True, exist_ok=True)
+    report_path = VERIFY_ENV / "verify_report.txt"
+
+    expected_scripts = [
+        "mod_prompts_init",
+        "mod_prompts_save",
+        "mod_prompts_update",
+        "mod_prompts_effective_style",
+        "mod_prompts_style_name",
+        "scr_replace_buttons_pc",
+        "scr_getbuttonsprite",
+        "mod_achievements_init",
+        "mod_achievements_save",
+        "mod_achievements_draw_toast",
+        "mod_achievements_draw_menu",
+        "trophy_init",
+        "trophy_unlock",
+        "trophy_get_state",
+        "mod_quicksave_can_save",
+    ]
+    expected_code_checks = {
+        "gml_Object_obj_time_Create_0": ["mod_prompts_init"],
+        "gml_Object_obj_time_Step_1": ["mod_prompts_update", "vk_f5", "mod_quicksave_can_save"],
+        "gml_Object_obj_time_Draw_64": ["mod_achievements_draw_toast"],
+        "gml_Script_control_update": ["mod_gp_slot", "mod_gp_b0"],
+        "gml_Script_scr_replace_buttons_pc": ["mod_prompts_effective_style"],
+        "gml_Script_scr_getbuttonsprite": ["button_xbox_a", "button_nsw_b", "button_deck_a", "button_gen_south"],
+        "gml_Object_obj_settingsmenu_Create_0": ["mod_ach_open"],
+        "gml_Object_obj_settingsmenu_Step_0": ["mod_prompts_save"],
+        "gml_Object_obj_settingsmenu_Draw_0": ["PROMPTS", "TROPHIES", "SPRINT", "mod_achievements_draw_menu"],
+        "gml_Object_obj_overworldcontroller_Create_0": ["mod_cfg_cursor"],
+        "gml_Object_obj_overworldcontroller_Draw_0": ["mod_quicksave_can_save", "mod_achievements_draw_menu", "PROMPTS"],
+        "gml_Object_obj_mainchara_Create_0": ["frisk_xrun_frame", "rq_sprinting"],
+        "gml_Object_obj_mainchara_Step_0": ["mod_sprint_enabled", "spr_friskrunr", "place_meeting"],
+        "gml_Object_obj_mainchara_Draw_0": ["spr_friskrunr", "room_water_waterfall3", "inwater"],
+        "gml_Object_obj_dogshrine_Create_0": ["dogshrine"],
+        "gml_Object_obj_kitchenchecker_Create_0": ["obj_doorXmusicfade"],
+        "gml_Object_obj_kitchenchecker_Alarm_2": ["obj_doorXmusicfade"],
+        "gml_Object_obj_npc_room_Create_0": ["spr_ds_donationbox_trash"],
+        "gml_Object_obj_titleimage_Draw_0": ["mod_prompts_effective_style"],
+        "gml_Script_scr_namingscreen": ["mod_prompts_effective_style"],
+        "gml_Object_obj_pressZ_Draw_0": ["mod_prompts_effective_style"],
+        "gml_Object_obj_controlspear_Draw_0": ["mod_prompts_effective_style"],
+        "gml_Object_obj_papdate_Step_0": ["mod_prompts_effective_style"],
+        "gml_Object_obj_smallfrog_Alarm_0": ["mod_prompts_effective_style"],
+        "gml_Object_obj_readable_room1_Alarm_0": ["mod_prompts_effective_style"],
+        "gml_Object_obj_piano_Draw_0": ["mod_prompts_effective_style"],
+        "gml_Object_obj_paino_Draw_0": ["mod_prompts_effective_style"],
+    }
+
+    csx_lines = [
+        "using System;",
+        "using System.IO;",
+        "using System.Linq;",
+        "using System.Text;",
+        "using System.Collections.Generic;",
+        "using UndertaleModLib;",
+        "using UndertaleModLib.Models;",
+        "using UndertaleModLib.Decompiler;",
+        "using Underanalyzer.Decompiler;",
+        "",
+        "var errors = new List<string>();",
+        "var sb = new StringBuilder();",
+        "var ctx = new GlobalDecompileContext(Data);",
+        "",
+        "void CheckSprite(string name, int expectedFrames, int expW, int expH) {",
+        "    var s = Data.Sprites.ByName(name);",
+        "    if (s == null) { errors.Add(\"Missing sprite: \" + name); return; }",
+        "    if (s.Textures.Count != expectedFrames) errors.Add($\"Sprite {name} frames={s.Textures.Count}, expected {expectedFrames}\");",
+        "    if (s.Width != expW || s.Height != expH) errors.Add($\"Sprite {name} size={s.Width}x{s.Height}, expected {expW}x{expH}\");",
+        "}",
+        "CheckSprite(\"spr_friskrunr\", 8, 20, 30);",
+        "CheckSprite(\"spr_friskrund\", 4, 20, 30);",
+        "CheckSprite(\"spr_friskrunu\", 4, 20, 30);",
+        "CheckSprite(\"spr_trophy_bronze\", 1, 25, 25);",
+        "CheckSprite(\"spr_trophy_silver\", 1, 25, 25);",
+        "CheckSprite(\"spr_trophy_gold\", 1, 25, 25);",
+        "CheckSprite(\"spr_trophy_platinum\", 1, 25, 25);",
+        "CheckSprite(\"spr_trophy_locked\", 1, 25, 25);",
+        "CheckSprite(\"button_xbox_a\", 1, 13, 14);",
+        "CheckSprite(\"button_nsw_b\", 1, 13, 14);",
+        "CheckSprite(\"button_deck_a\", 1, 13, 14);",
+        "CheckSprite(\"button_gen_south\", 1, 12, 14);",
+        "",
+        "var runr = Data.Sprites.ByName(\"spr_friskrunr\");",
+        "if (runr != null && (runr.MarginTop != 19 || runr.MarginBottom != 29)) errors.Add($\"spr_friskrunr bbox top={runr.MarginTop} bottom={runr.MarginBottom}\");",
+        "",
+        "foreach (var sn in new[] { " + ", ".join(f'"{s}"' for s in expected_scripts) + " }) {",
+        "    if (Data.Scripts.ByName(sn) == null) errors.Add(\"Missing Data.Scripts entry: \" + sn);",
+        "    if (Data.Code.ByName(\"gml_Script_\" + sn) == null) errors.Add(\"Missing Data.Code entry: gml_Script_\" + sn);",
+        "}",
+        "",
+        "string Decompile(string codeName) {",
+        "    var c = Data.Code.ByName(codeName);",
+        "    if (c == null) { errors.Add(\"Missing code: \" + codeName); return \"\"; }",
+        "    try { return new DecompileContext(ctx, c, Data.ToolInfo.DecompilerSettings).DecompileToString(); }",
+        "    catch (Exception ex) { errors.Add($\"Decompile failed {codeName}: {ex.Message}\"); return \"\"; }",
+        "}",
+        "",
+    ]
+
+    for cname, needles in expected_code_checks.items():
+        csx_lines.append(f"{{")
+        csx_lines.append(f"    var txt = Decompile(\"{cname}\");")
+        for needle in needles:
+            csx_lines.append(f"    if (!txt.Contains(\"{needle}\")) errors.Add(\"Code {cname} missing expected symbol: {needle}\");")
+        csx_lines.append(f"}}")
+
+    csx_lines += [
+        "var ds = Decompile(\"gml_Object_obj_dogshrine_Create_0\");",
+        "if (ds.Contains(\"osflavor != 4\")) errors.Add(\"obj_dogshrine_Create_0 still blocks non-console osflavor\");",
+        "",
+        "sb.AppendLine(\"ERRORS=\" + errors.Count);",
+        "foreach (var e in errors) sb.AppendLine(\"ERR: \" + e);",
+        f"File.WriteAllText(@\"Z:{report_path}\", sb.ToString());",
+        "Environment.Exit(0);",
+    ]
+
+    (pre_dir / "01_verify_patched.csx").write_text("\n".join(csx_lines), encoding="utf-8")
+    write_ini(
+        VERIFY_ENV / "GMLoader.ini",
+        check_hash=False,
+        compile_builtin=False,
+        compile_pre=True,
+        compile_gml=False,
+    )
+    run_gmloader(VERIFY_ENV, timeout_s=60)
+
+    if not report_path.exists():
+        raise SystemExit("Verification script did not produce verify_report.txt")
+    report = report_path.read_text(encoding="utf-8")
+    print(report.strip())
+    if "ERRORS=0" not in report:
+        raise SystemExit("Verification failed!")
+
+
+def package_dist() -> Path:
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+    out_zip = DIST_DIR / "undertale-qol-gmloader.zip"
+    mods_root = REPO_ROOT / "mod" / "mods"
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for file_path in sorted(mods_root.rglob("*")):
+            if file_path.is_file():
+                rel = file_path.relative_to(REPO_ROOT / "mod")
+                zf.write(file_path, rel)
+    print(f"6. Packaged GMLoader mod archive: {out_zip}")
+    return out_zip
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build and verify Undertale QoL GMLoader mod in isolation.")
+    parser.add_argument("--package", action="store_true", help="Create dist/undertale-qol-gmloader.zip")
+    args = parser.parse_args()
+
+    build_mod()
+    verify_patched_data()
+    if args.package:
+        package_dist()
+    print("ALL CHECKS PASSED.")
+
+
+if __name__ == "__main__":
+    main()
