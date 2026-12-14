@@ -1,0 +1,12 @@
+{
+  "source": {
+    "app_id": 391540,
+    "build": "PC Steam v1.08"
+  },
+  "files": {
+    "data.win": {
+      "size": 62921978,
+      "sha256": "b718f8223a5bb31979ffeed10be6140c857b882fc0d0462b89d6287ae38c81c7"
+    }
+  }
+}

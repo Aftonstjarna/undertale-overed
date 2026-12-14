@@ -1751,6 +1751,22 @@ impl eframe::App for InstallerApp {
     }
 }
 
+#[cfg(unix)]
+fn ensure_file_mode_0644(path: &std::path::Path) -> std::io::Result<bool> {
+    use std::os::unix::fs::PermissionsExt;
+    let current = std::fs::metadata(path)?.permissions().mode() & 0o777;
+    if current == 0o644 {
+        return Ok(false);
+    }
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644))?;
+    Ok(true)
+}
+
+#[cfg(not(unix))]
+fn ensure_file_mode_0644(_path: &std::path::Path) -> std::io::Result<bool> {
+    Ok(false)
+}
+
 #[cfg(any(target_os = "linux", test))]
 fn ensure_linux_wayland_desktop_icon(
     data_local_dir: &std::path::Path,
@@ -1769,6 +1785,9 @@ fn ensure_linux_wayland_desktop_icon(
     std::fs::create_dir_all(&icon_dir)?;
     if std::fs::read(&icon_path).ok().as_deref() != Some(ICON_PNG_256) {
         std::fs::write(&icon_path, ICON_PNG_256)?;
+        changed = true;
+    }
+    if ensure_file_mode_0644(&icon_path)? {
         changed = true;
     }
 
@@ -1800,6 +1819,9 @@ fn ensure_linux_wayland_desktop_icon(
     std::fs::create_dir_all(&apps_dir)?;
     if std::fs::read_to_string(&desktop_path).ok().as_deref() != Some(desktop_body.as_str()) {
         std::fs::write(&desktop_path, desktop_body.as_bytes())?;
+        changed = true;
+    }
+    if ensure_file_mode_0644(&desktop_path)? {
         changed = true;
     }
 
@@ -1913,6 +1935,15 @@ mod tests {
         let desktop_txt = std::fs::read_to_string(&desktop_path).unwrap();
         assert!(desktop_txt.contains("StartupWMClass=undertale-overed-installer"));
         assert!(desktop_txt.contains(&format!("Icon={}", icon_path.display())));
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let icon_mode = std::fs::metadata(&icon_path).unwrap().permissions().mode() & 0o777;
+            let desktop_mode = std::fs::metadata(&desktop_path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(icon_mode, 0o644);
+            assert_eq!(desktop_mode, 0o644);
+        }
 
         let second = ensure_linux_wayland_desktop_icon(tmp.path(), Some(&fake_exe)).unwrap();
         assert!(!second);

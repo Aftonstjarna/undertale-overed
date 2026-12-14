@@ -426,6 +426,8 @@ def generate_trophy_sprites() -> int:
     ]
     for spr_name, src_name in mapping:
         src = UNDERTALE_REF_DIR / src_name
+        if not src.is_file():
+            src = UNDERTALE_REF_DIR / "reference" / src_name
         out_png = TEXTURES_DIR / f"{spr_name}.png"
         subprocess.run(
             ["magick", str(src), "-filter", "point", "-resize", "25x25", f"PNG32:{out_png}"],
